@@ -1,0 +1,3 @@
+; INPUT 100
+; 110
+(let (x input) (+ x 10))

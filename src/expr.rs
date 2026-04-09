@@ -8,7 +8,7 @@ pub enum BinOp {
     Eq,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Expr {
     // Week 1
     Num(i32),
@@ -24,6 +24,14 @@ pub enum Expr {
     True,
     False,
     If(Box<Expr>, Box<Expr>, Box<Expr>),
+    // Week 2 Tag
+    Input,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Ty {
+    Num,
+    Bool,
 }
 
 pub fn num(n: i32) -> Expr {
@@ -58,6 +66,10 @@ pub fn expr0() -> Expr {
     add1(sub1(num(5)))
 }
 
+pub fn input_var() -> String {
+    "#input".to_string()
+}
+
 fn parse_bind(s: &Sexp) -> (String, Expr) {
     match s {
         Sexp::List(vec) => match &vec[..] {
@@ -73,6 +85,7 @@ pub fn parse_expr(s: &Sexp) -> Expr {
         Sexp::Atom(I(n)) => num(i32::try_from(*n).unwrap()),
         Sexp::Atom(S(s)) if s == "true" => Expr::True,
         Sexp::Atom(S(s)) if s == "false" => Expr::False,
+        Sexp::Atom(S(s)) if s == "input" => Expr::Input,
         Sexp::Atom(S(s)) => Expr::Var(s.clone()),
         Sexp::List(vec) => match &vec[..] {
             [Sexp::Atom(S(op)), e] if op == "add1" => add1(parse_expr(e)),
@@ -122,5 +135,6 @@ pub fn eval(e: &Expr, env: &HashMap<String, i32>) -> i32 {
                 eval(e2, env)
             }
         }
+        Expr::Input => *env.get(&input_var()).unwrap(),
     }
 }
