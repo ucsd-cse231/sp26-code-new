@@ -33,66 +33,128 @@ impl Stack {
     }
 }
 
-fn compile_expr(e: &Expr, stack: &Stack) -> String {
-    match e {
-        Expr::Num(n) => format!("mov rax, {}", *n),
-        Expr::Add1(e1) => {
-            let e1_code = compile_expr(e1, stack);
-            format!(
-                "{e1_code}\n\
-                 add rax, 1",
-            )
-        }
-        Expr::Sub1(e1) => {
-            let e1_code = compile_expr(e1, stack);
-            format!(
-                "{e1_code}\n\
-                 sub rax, 1",
-            )
-        }
-        Expr::Neg(e1) => {
-            let e1_code = compile_expr(e1, stack);
-            format!(
-                "{e1_code}\n\
-                 neg rax",
-            )
-        }
-        Expr::Var(x) => {
-            let x_pos = match stack.get(x) {
-                Some(x_pos) => x_pos,
-                None => panic!("ERROR: unbound variable `{x}`"),
-            };
-            format!("mov rax, [rbp - 8*{x_pos}]",)
-        }
+struct Ctxt {
+    counter: usize,
+}
 
-        Expr::Let(x, e1, e2) => {
-            let e1_code = compile_expr(e1, stack);
-            let (x_pos, new_stack) = stack.push(x.to_string());
-            let e2_code = compile_expr(e2, &new_stack);
-            format!(
-                "{e1_code}\n\
+impl Ctxt {
+    fn new() -> Ctxt {
+        Self { counter: 0 }
+    }
+
+    fn fresh_label(&mut self) -> usize {
+        let n = self.counter;
+        self.counter = n + 1;
+        n
+    }
+
+    fn compile_expr(&mut self, e: &Expr, stack: &Stack) -> String {
+        match e {
+            Expr::Num(n) => format!("mov rax, {}", *n),
+            Expr::Add1(e1) => {
+                let e1_code = self.compile_expr(e1, stack);
+                format!(
+                    "{e1_code}\n\
+                 add rax, 1",
+                )
+            }
+            Expr::Sub1(e1) => {
+                let e1_code = self.compile_expr(e1, stack);
+                format!(
+                    "{e1_code}\n\
+                 sub rax, 1",
+                )
+            }
+            Expr::Neg(e1) => {
+                let e1_code = self.compile_expr(e1, stack);
+                format!(
+                    "{e1_code}\n\
+                 neg rax",
+                )
+            }
+            Expr::Var(x) => {
+                let x_pos = match stack.get(x) {
+                    Some(x_pos) => x_pos,
+                    None => panic!("ERROR: unbound variable `{x}`"),
+                };
+                format!("mov rax, [rbp - 8*{x_pos}]",)
+            }
+
+            Expr::Let(x, e1, e2) => {
+                let e1_code = self.compile_expr(e1, stack);
+                let (x_pos, new_stack) = stack.push(x.to_string());
+                let e2_code = self.compile_expr(e2, &new_stack);
+                format!(
+                    "{e1_code}\n\
                  mov [rbp - 8*{x_pos}], rax\n\
                  {e2_code}",
-            )
+                )
 
-            // 1. compute e1 into RAX
-            // 2. SAVE RAX at the position for x
-            // 3. compute e2
-        }
-        Expr::Bin(BinOp::Add, e1, e2) => {
-            // 1. COMPILE e1 into RAX
-            let e1_code = compile_expr(e1, stack);
-            // 2. SAVE RAX as tmp on stack
-            let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-            let e2_code = compile_expr(e2, &new_stack);
-            // 3. COMPILE e2 into RAX
-            // 4. ADD RAX, tmp
-            format!(
-                "{e1_code}\n\
+                // 1. compute e1 into RAX
+                // 2. SAVE RAX at the position for x
+                // 3. compute e2
+            }
+            Expr::Bin(BinOp::Add, e1, e2) => {
+                // 1. COMPILE e1 into RAX
+                let e1_code = self.compile_expr(e1, stack);
+                // 2. SAVE RAX as tmp on stack
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack);
+                // 3. COMPILE e2 into RAX
+                // 4. ADD RAX, tmp
+                format!(
+                    "{e1_code}\n\
                  mov [rbp - 8*{tmp_pos}], rax\n\
                  {e2_code}\n\
                  add rax, [rbp - 8*{tmp_pos}]",
-            )
+                )
+            }
+            Expr::Bin(BinOp::Eq, e1, e2) => {
+                let e1_code = self.compile_expr(e1, stack);
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack);
+                format!(
+                    "{e1_code}\n\
+                 mov [rbp - 8*{tmp_pos}], rax\n\
+                 {e2_code}\n\
+                 cmp rax, [rbp - 8*{tmp_pos}]\n\
+                 mov rcx, 1\n\
+                 mov rdx, 0\n\
+                 cmove rax, rcx\n\
+                 cmovne rax, rdx"
+                )
+            }
+            Expr::True => format!("mov rax, 1"),
+            Expr::False => format!("mov rax, 0"),
+            Expr::If(cond, e1, e2) => {
+                let cond_code = self.compile_expr(cond, stack);
+                let e1_code = self.compile_expr(e1, stack);
+                let e2_code = self.compile_expr(e2, stack);
+                let lbl = self.fresh_label();
+
+                format!(
+                    "{cond_code}\n\
+                     cmp rax, 0\n\
+                     je if_false_{lbl}\n\
+                     if_true_{lbl}:\n\
+                     {e1_code}\n\
+                     jmp if_exit_{lbl}\n\
+                     if_false_{lbl}:\n\
+                     {e2_code}\n\
+                     if_exit_{lbl}:"
+                )
+                /*
+                   <cond>
+                   cmp rax, 0
+                   je if_false
+                  if_true:
+                   <e1>
+                   jmp if_exit
+                  if_false:
+                   <e2>
+                  if_exit:
+                */
+            }
         }
     }
 }
@@ -108,7 +170,8 @@ fn main() -> std::io::Result<()> {
     in_file.read_to_string(&mut in_contents)?;
 
     let expr = expr::parse_expr(&sexp::parse(&in_contents).unwrap());
-    let code = compile_expr(&expr, &Stack::new());
+    let mut ctx = Ctxt::new();
+    let code = ctx.compile_expr(&expr, &Stack::new());
 
     let asm_program = format!(
         "section .text\n\
