@@ -10,7 +10,14 @@ In class lecture code for SP26 CSE 231
 
 *upcoming*
 
-- week2-if
+- week2-if <------ HEREHEREHERE
+
+  input
+    - Expr::Input
+    - Parse? `input`
+    - eval?
+    - runtime?
+    - compile?
 
   true/false/if/eq
   false=0, true=1
@@ -21,7 +28,7 @@ In class lecture code for SP26 CSE 231
   test?
 
 - week2-tag
-
+  
   tags!
   numbers have lsb 0
   true = 0b11
