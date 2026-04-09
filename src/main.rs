@@ -1,68 +1,57 @@
 use std::env;
 use std::fs::File;
 use std::io::prelude::*;
-use sexp::Atom::*;
-use sexp::*;
 
-enum Expr {
-    Num(i32),
-    Add1(Box<Expr>),
-    Sub1(Box<Expr>),
-}
+use expr::Expr;
+use im::HashMap;
 
-fn num(n:i32) -> Expr {
-    Expr::Num(n)
-}
+pub mod expr;
 
-fn add1(e:Expr) -> Expr {
-    Expr::Add1(Box::new(e))
-}
+type Stack = HashMap<String, usize>;
 
-fn sub1(e:Expr) -> Expr {
-    Expr::Sub1(Box::new(e))
-}
-
-fn eval(e: &Expr) -> i32 {
-    match e {
-        Expr::Num(n) => *n,
-        Expr::Add1(e) => eval(e) + 1,
-        Expr::Sub1(e) => eval(e) - 1,
-    }
-}
-
-// "42"                 ---> Expr::Num(42)
-// "(add1 42)"          ---> Expr::Add1(Box::new(Expr::Num(42)))
-// "(sub1 (add1 42))"   ---> Expr::Sub1(Box::new(Expr::Add1(Box::new(Expr::Num(42)))))
-
-
-pub fn parse_expr(s: &Sexp) -> Expr {
-    match s {
-        Sexp::Atom(I(n)) => num(i32::try_from(*n).unwrap()),
-        Sexp::List(vec) => match &vec[..] {
-            [Sexp::Atom(S(op)), e] if op == "add1" => add1(parse_expr(e)),
-            [Sexp::Atom(S(op)), e] if op == "sub1" => sub1(parse_expr(e)),
-            _ => panic!("parse error (1) {}", s),
-        },
-        _ => panic!("parse error (2) {}", s),
-    }
-}
-
-fn compile_expr(e: &Expr) -> String {
+fn compile_expr(e: &Expr, env: &Stack) -> String {
     match e {
         Expr::Num(n) => format!("mov rax, {}", *n),
         Expr::Add1(e1) => {
-            let e1_code = compile_expr(e1);
+            let e1_code = compile_expr(e1, env);
             format!(
                 "{e1_code}\n\
                  add rax, 1",
             )
         }
         Expr::Sub1(e1) => {
-            let e1_code = compile_expr(e1);
+            let e1_code = compile_expr(e1, env);
             format!(
                 "{e1_code}\n\
                  sub rax, 1",
             )
+        }
+        Expr::Neg(e1) => {
+            let e1_code = compile_expr(e1, env);
+            format!(
+                "{e1_code}\n\
+                 neg rax",
+            )
+        }
+        Expr::Var(x) => {
+            let x_pos = env.get(x).unwrap();
+            format!("mov rax, [rsp - 8*{}]", x_pos)
+        }
+
+        Expr::Let(x, e1, e2) => {
+            let e1_code = compile_expr(e1, env);
+            let x_pos = env.len() + 1;
+            let new_env = env.update(x.to_string(), x_pos);
+            let e2_code = compile_expr(e2, &new_env);
+            format!(
+                "{e1_code}\n\
+                 mov [rsp - 8*{x_pos}], rax\n\
+                 {e2_code}",
+            )
+
+            // compute e1 into RAX
+            // SAVE RAX at the position for x
+            // compute e2
         }
     }
 }
@@ -77,8 +66,8 @@ fn main() -> std::io::Result<()> {
     let mut in_contents = String::new();
     in_file.read_to_string(&mut in_contents)?;
 
-    let expr = parse_expr(&sexp::parse(&in_contents).unwrap());
-    let code = compile_expr(&expr);
+    let expr = expr::parse_expr(&sexp::parse(&in_contents).unwrap());
+    let code = compile_expr(&expr, &HashMap::new());
 
     let asm_program = format!(
         "section .text\n\
@@ -92,4 +81,22 @@ fn main() -> std::io::Result<()> {
     out_file.write_all(asm_program.as_bytes())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod test {
+    use crate::expr::eval;
+
+    use super::*;
+
+    // let (x 10) (add1 x)
+    #[test]
+    fn test_compile_expr() {
+        let e = Expr::Let(
+            "x".to_string(),
+            Box::new(Expr::Num(10)),
+            Box::new(Expr::Add1(Box::new(Expr::Var("x".to_string())))),
+        );
+        assert_eq!(eval(&e, &HashMap::new()), 11);
+    }
 }
