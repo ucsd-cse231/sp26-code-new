@@ -3,6 +3,11 @@ use sexp::Atom::*;
 use sexp::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BinOp {
+    Add,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Expr {
     Num(i32),
     Add1(Box<Expr>),
@@ -10,6 +15,7 @@ pub enum Expr {
     Neg(Box<Expr>),
     Var(String),
     Let(String, Box<Expr>, Box<Expr>),
+    Bin(BinOp, Box<Expr>, Box<Expr>),
 }
 
 pub fn num(n: i32) -> Expr {
@@ -26,6 +32,10 @@ pub fn sub1(e: Expr) -> Expr {
 
 pub fn negate(e: Expr) -> Expr {
     Expr::Neg(Box::new(e))
+}
+
+pub fn add(e1: Expr, e2: Expr) -> Expr {
+    Expr::Bin(BinOp::Add, Box::new(e1), Box::new(e2))
 }
 
 pub fn expr0() -> Expr {
@@ -55,47 +65,39 @@ pub fn parse_expr(s: &Sexp) -> Expr {
                 let e2 = parse_expr(e2);
                 Expr::Let(x, Box::new(e1), Box::new(e2))
             }
+            [Sexp::Atom(S(op)), e1, e2] if op == "+" => add(parse_expr(e1), parse_expr(e2)),
             _ => panic!("parse error (1) {}", s),
         },
         _ => panic!("parse error (2) {}", s),
     }
 }
 
-type Env = HashMap<String, i32>;
+/*
+                                    // []
+(let (x 10)                         //  [x := 10]
+    (let (a
+        (let (x 20)                         // [x := 20]
+            (add1 x))
+        )                           // [a := 21, x := 10]
+    (add1 x)
+    )
+)
 
-pub fn eval(e: &Expr, env: &Env) -> i32 {
+
+*/
+
+pub fn eval(e: &Expr, env: &HashMap<String, i32>) -> i32 {
     match e {
         Expr::Num(n) => *n,
-        Expr::Add1(e) => eval(e, env) + 1,
-        Expr::Sub1(e) => eval(e, env) - 1,
-        Expr::Neg(e) => 0 - eval(e, env),
+        Expr::Add1(e1) => eval(e1, env) + 1,
+        Expr::Sub1(e1) => eval(e1, env) - 1,
+        Expr::Neg(e1) => -eval(e1, env),
         Expr::Var(x) => *env.get(x).unwrap(),
         Expr::Let(x, e1, e2) => {
             let v1 = eval(e1, env);
-            let env1 = env.update(x.to_string(), v1);
-            eval(e2, &env1)
+            let new_env = env.update(x.to_string(), v1);
+            eval(e2, &new_env)
         }
+        Expr::Bin(BinOp::Add, e1, e2) => eval(e1, env) + eval(e2, env),
     }
-}
-
-// (add1 (add1 (add1 49)))
-// "42"
-// "(add1 (add1 42))"
-pub fn expr1() -> Expr {
-    add1(add1(Expr::Num(42)))
-}
-
-// "(sub1 (add1 42))"
-pub fn expr2() -> Expr {
-    sub1(add1(Expr::Num(42)))
-}
-
-#[test]
-fn test_expr2() {
-    assert_eq!(eval(&expr2(), &HashMap::new()), 42);
-}
-
-#[test]
-fn test_expr3() {
-    assert_eq!(eval(&expr1(), &HashMap::new()), 44);
 }

@@ -6,7 +6,7 @@ In class lecture code for SP26 CSE 231
 
 - week1-inc
 - week2-let
-- week2-plus
+- week2-bin
 
 *upcoming*
 
