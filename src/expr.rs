@@ -26,6 +26,9 @@ pub enum Expr {
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     // Week 2 Tag
     Input,
+    // Week 3 set/block
+    Set(String, Box<Expr>),
+    Block(Vec<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -80,7 +83,11 @@ fn parse_bind(s: &Sexp) -> (String, Expr) {
     }
 }
 
-pub fn parse_expr(s: &Sexp) -> Expr {
+pub fn parse(s: &str) -> Expr {
+    parse_expr(&sexp::parse(s).unwrap())
+}
+
+fn parse_expr(s: &Sexp) -> Expr {
     match s {
         Sexp::Atom(I(n)) => num(i32::try_from(*n).unwrap()),
         Sexp::Atom(S(s)) if s == "true" => Expr::True,
@@ -101,6 +108,12 @@ pub fn parse_expr(s: &Sexp) -> Expr {
             [Sexp::Atom(S(op)), e1, e2, e3] if op == "if" => {
                 ite(parse_expr(e1), parse_expr(e2), parse_expr(e3))
             }
+            [Sexp::Atom(S(op)), Sexp::Atom(S(x)), e] if op == "set!" => {
+                Expr::Set(x.to_string(), Box::new(parse_expr(e)))
+            }
+            [Sexp::Atom(S(op)), exprs @ ..] if op == "block" => {
+                Expr::Block(exprs.into_iter().map(parse_expr).collect())
+            }
             _ => panic!("parse error (1) {}", s),
         },
         _ => panic!("parse error (2) {}", s),
@@ -111,7 +124,16 @@ pub fn eval_bool(b: bool) -> i32 {
     if b { 1 } else { 0 }
 }
 
-pub fn eval(e: &Expr, env: &HashMap<String, i32>) -> i32 {
+type Env = HashMap<String, i32>;
+
+pub fn eval_input(s: &str, input: i32) -> i32 {
+    let e = parse(s);
+    let mut env: Env = HashMap::new();
+    env = env.update(input_var(), input);
+    eval(&e, &mut env)
+}
+
+pub fn eval(e: &Expr, env: &mut Env) -> i32 {
     match e {
         Expr::Num(n) => *n,
         Expr::Add1(e1) => eval(e1, env) + 1,
@@ -120,8 +142,8 @@ pub fn eval(e: &Expr, env: &HashMap<String, i32>) -> i32 {
         Expr::Var(x) => *env.get(x).unwrap(),
         Expr::Let(x, e1, e2) => {
             let v1 = eval(e1, env);
-            let new_env = env.update(x.to_string(), v1);
-            eval(e2, &new_env)
+            let mut new_env = env.update(x.to_string(), v1);
+            eval(e2, &mut new_env)
         }
         Expr::Bin(BinOp::Add, e1, e2) => eval(e1, env) + eval(e2, env),
 
@@ -136,5 +158,65 @@ pub fn eval(e: &Expr, env: &HashMap<String, i32>) -> i32 {
             }
         }
         Expr::Input => *env.get(&input_var()).unwrap(),
+        Expr::Set(x, e) => {
+            let v = eval(e, env);
+            *env = env.update(x.to_string(), v);
+            v
+        }
+        Expr::Block(es) => {
+            let mut val = 0;
+            for e in es {
+                val = eval(e, env);
+            }
+            val
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs::File, io::Read};
+
+    use super::*;
+
+    fn run_file(file: &str) -> i32 {
+        let mut in_file = File::open(file).unwrap();
+        let mut in_contents = String::new();
+        in_file.read_to_string(&mut in_contents).unwrap();
+        run(&in_contents)
+    }
+
+    fn run(s: &str) -> i32 {
+        eval_input(s, 0)
+    }
+
+    #[test]
+    fn test_set_basic() {
+        assert_eq!(run_file("test/set0.snek"), 10);
+    }
+
+    #[test]
+    fn test_set_updates_variable() {
+        assert_eq!(run_file("test/set1.snek"), 105);
+    }
+
+    #[test]
+    fn test_set_does_not_leak_scope() {
+        assert_eq!(run_file("test/set2.snek"), 1);
+    }
+
+    #[test]
+    fn test_block_returns_last() {
+        assert_eq!(run_file("test/block0.snek"), 3);
+    }
+
+    #[test]
+    fn test_block_with_set() {
+        assert_eq!(run_file("test/block1.snek"), 2);
+    }
+
+    #[test]
+    fn test_block_nested() {
+        assert_eq!(run_file("test/block2.snek"), 6);
     }
 }

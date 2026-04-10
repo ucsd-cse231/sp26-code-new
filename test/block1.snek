@@ -1,0 +1,8 @@
+; 2
+(let (x 0)
+    (block
+        (set! x (+ x 1))
+        (set! x (+ x 1))
+        x
+    )
+)

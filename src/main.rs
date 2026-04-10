@@ -179,6 +179,22 @@ impl Ctxt {
             Expr::Input => {
                 format!("mov rax, rdi")
             }
+            Expr::Set(x, e) => {
+                let x_pos = match stack.get(x) {
+                    Some(x_pos) => x_pos,
+                    None => panic!("ERROR: unbound variable `{x}`"),
+                };
+                let e_code = self.compile_expr(e, stack);
+                format!(
+                    "{e_code}\n\
+                     mov [rbp - 8*{x_pos}], rax",
+                )
+            }
+            Expr::Block(es) => es
+                .iter()
+                .map(|e| self.compile_expr(e, stack))
+                .collect::<Vec<_>>()
+                .join("\n"),
         }
     }
 }
@@ -193,7 +209,8 @@ fn main() -> std::io::Result<()> {
     let mut in_contents = String::new();
     in_file.read_to_string(&mut in_contents)?;
 
-    let expr = expr::parse_expr(&sexp::parse(&in_contents).unwrap());
+    let expr = expr::parse(&in_contents);
+
     let mut ctx = Ctxt::new();
     let code = ctx.compile_expr(&expr, &Stack::new());
 
@@ -229,7 +246,7 @@ mod test {
             Box::new(Expr::Num(10)),
             Box::new(Expr::Add1(Box::new(Expr::Var("x".to_string())))),
         );
-        assert_eq!(eval(&e, &HashMap::new()), 11);
+        assert_eq!(eval(&e, &mut HashMap::new()), 11);
     }
 }
 

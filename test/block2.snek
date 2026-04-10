@@ -1,0 +1,7 @@
+; 6
+(let (x 0)
+  (block
+   (set! x 5)
+   (block
+    (set! x (+ x 1))
+    x)))

@@ -2,13 +2,13 @@
 
 In class lecture code for SP26 CSE 231
 
-*done*
+_done_
 
 - week1-inc
 - week2-let
 - week2-bin
 
-*upcoming*
+_upcoming_
 
 - week2-if
 
@@ -39,6 +39,57 @@ In class lecture code for SP26 CSE 231
   runtime typing!
   test?
 
-- week3-input
+- week3-set-block
 
-- week3-set-loop-break
+```
+  e ::= (set! x e)
+      | (block e1 e2 ... en)
+```
+
+- parse
+- test
+- eval
+- compile
+
+- week3-loop-break
+
+```
+  e ::= (loop e)
+      | (break e)
+```
+
+```
+; sum
+(let (res 0)
+  (let (i 1)
+    (loop
+      (if (= i input)
+          (break res)
+          (block
+             (set! res (+ res 10))
+             (set! i (+ i 1)))))))
+```
+
+```
+; sum
+(let (res 0)
+  (let (i 1)
+    (loop
+      (if (= i (+ input 1))
+          (break res)
+          (block
+             (set! res (+ res i))
+             (set! i (+ i 1)))))))
+```
+
+```
+; factorial
+(let (res 0)
+  (let (i 1)
+    (loop
+      (if (= i (+ input 1))
+          (break res)
+          (block
+             (set! res (* res i))
+             (set! i (+ i 1)))))))
+```
