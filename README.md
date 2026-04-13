@@ -46,10 +46,10 @@ _upcoming_
       | (block e1 e2 ... en)
 ```
 
-- parse
-- test
-- eval
-- compile
+- [] test
+- [] parse
+- [] eval
+- [] compile
 
 - week3-loop-break
 
@@ -58,38 +58,8 @@ _upcoming_
       | (break e)
 ```
 
-```
-; sum
-(let (res 0)
-  (let (i 1)
-    (loop
-      (if (= i input)
-          (break res)
-          (block
-             (set! res (+ res 10))
-             (set! i (+ i 1)))))))
-```
-
-```
-; sum
-(let (res 0)
-  (let (i 1)
-    (loop
-      (if (= i (+ input 1))
-          (break res)
-          (block
-             (set! res (+ res i))
-             (set! i (+ i 1)))))))
-```
-
-```
-; factorial
-(let (res 0)
-  (let (i 1)
-    (loop
-      (if (= i (+ input 1))
-          (break res)
-          (block
-             (set! res (* res i))
-             (set! i (+ i 1)))))))
-```
+- [x] test
+- [ ] expr
+- [ ] parse
+- [ ] eval
+- [ ] compile

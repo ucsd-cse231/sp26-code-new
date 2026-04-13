@@ -12,9 +12,9 @@ test/%.s: test/%.snek src/main.rs
 	cargo run -- $< test/$*.s
 
 test/%.run: test/%.s runtime/start.rs
-	nasm -f $(ARCH) test/$*.s -o test/$*.o
+	nasm -f $(ARCH) -g test/$*.s -o test/$*.o
 	ar rcs test/lib$*.a test/$*.o
-	rustc $(TARG) -L test/ -lour_code:$* runtime/start.rs -o test/$*.run
+	rustc $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.run
 
 test:
 	bash test.sh
