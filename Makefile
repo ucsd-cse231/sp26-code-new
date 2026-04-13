@@ -20,4 +20,4 @@ test:
 	bash test.sh
 
 clean:
-	rm -f test/*.a test/*.s test/*.run test/*.o
+	rm -rf test/*.a test/*.s test/*.run* test/*.o

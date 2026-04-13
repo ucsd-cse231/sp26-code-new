@@ -58,8 +58,8 @@ _upcoming_
       | (break e)
 ```
 
-- [x] test
-- [ ] expr
-- [ ] parse
-- [ ] eval
-- [ ] compile
+- [] test
+- [] expr
+- [] parse
+- [] eval
+- [] compile
