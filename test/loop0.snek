@@ -1,0 +1,7 @@
+; INPUT 15
+; 15
+(let (i 0)
+  (loop
+    (if (= i input)
+      (break i)
+      (set! i (+ i 1)))))
