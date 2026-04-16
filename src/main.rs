@@ -155,6 +155,7 @@ impl Ctxt {
                   if_exit:
                 */
             }
+            Expr::Input => format!("mov rax, rdi"),
         }
     }
 }
