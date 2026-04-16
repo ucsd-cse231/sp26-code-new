@@ -34,7 +34,11 @@ impl Stack {
 }
 
 // Does *not* modify `rax`
-fn test_type(ty: Ty, code: usize) -> String {
+fn test_type(ty: Ty, code: usize, yolo: bool) -> String {
+    if yolo {
+        return "".to_string();
+    }
+
     let expected = match ty {
         Ty::Num => 0,
         Ty::Bool => 1,
@@ -127,12 +131,12 @@ impl Ctxt {
             Expr::Bin(BinOp::Add, e1, e2) => {
                 // 1. COMPILE e1 into RAX
                 let e1_code = self.compile_expr(e1, stack, brk_lbl);
-                let e1_test = test_type(Ty::Num, 99);
+                let e1_test = test_type(Ty::Num, 99, false);
 
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
-                let e2_test = test_type(Ty::Num, 33);
+                let e2_test = test_type(Ty::Num, 33, false);
                 // 3. COMPILE e2 into RAX
                 // 4. ADD RAX, tmp
 
@@ -149,12 +153,12 @@ impl Ctxt {
             Expr::Bin(BinOp::Mul, e1, e2) => {
                 // 1. COMPILE e1 into RAX
                 let e1_code = self.compile_expr(e1, stack, brk_lbl);
-                let e1_test = test_type(Ty::Num, 99);
+                let e1_test = test_type(Ty::Num, 99, false);
 
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
-                let e2_test = test_type(Ty::Num, 33);
+                let e2_test = test_type(Ty::Num, 33, false);
                 // 3. COMPILE e2 into RAX
                 // 4. MUL RAX, tmp
                 // 5. SAR RAX, 1 (to shift back down by 1 bit, since we doubled all numbers)
@@ -173,7 +177,7 @@ impl Ctxt {
             Expr::False => format!("mov rax, 1"), // 0b01
             Expr::If(cond, e1, e2) => {
                 let cond_code = self.compile_expr(cond, stack, brk_lbl);
-                let cond_test = test_type(Ty::Bool, 44);
+                let cond_test = test_type(Ty::Bool, 44, false);
                 let e1_code = self.compile_expr(e1, stack, brk_lbl);
                 let e2_code = self.compile_expr(e2, stack, brk_lbl);
                 let lbl = self.fresh_label();

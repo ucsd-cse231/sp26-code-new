@@ -2,15 +2,19 @@
 
 In class lecture code for SP26 CSE 231
 
-_done_
+## Checklist
 
-- week1-inc
-- week2-let
-- week2-bin
+- [] test
+- [] expr
+- [] parse
+- [] eval
+- [] compile
 
-_upcoming_
+## week1-inc
+## week2-let
+## week2-bin
 
-- week2-if
+## week2-if
 
   true/false/if/eq
   false=0, true=1
@@ -20,7 +24,9 @@ _upcoming_
   labels
   test?
 
-- week2-tag
+_upcoming_
+
+## week2-tag
 
   tags!
   numbers have lsb 0
@@ -39,27 +45,23 @@ _upcoming_
   runtime typing!
   test?
 
-- week3-set-block
+## week3-set-block
 
 ```
   e ::= (set! x e)
       | (block e1 e2 ... en)
 ```
 
-- [] test
-- [] parse
-- [] eval
-- [] compile
-
-- week3-loop-break
+## week3-loop-break
 
 ```
   e ::= (loop e)
       | (break e)
 ```
 
-- [] test
-- [] expr
-- [] parse
-- [] eval
-- [] compile
+
+## week4-print
+
+
+## week4-fun
+
