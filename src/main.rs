@@ -244,6 +244,7 @@ impl Ctxt {
                      jmp {brk_lbl}"
                 )
             }
+            Expr::Print(_e) => todo!(),
         }
     }
 }

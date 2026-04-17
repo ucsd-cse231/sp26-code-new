@@ -33,7 +33,7 @@ fn parse_input(v: &Vec<String>) -> i64 {
 
 #[export_name = "\x01snek_error"]
 pub fn snek_error(errcode: i64) {
-    println!("Yikes! A run-time error occurred {}. :-(", errcode);
+    println!("ERROR: Yikes! A run-time error occurred {errcode}.");
     std::process::exit(1);
 }
 
