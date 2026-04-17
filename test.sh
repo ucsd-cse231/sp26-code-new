@@ -39,6 +39,7 @@ for snek in test/*.snek; do
     else
         actual=$(./test/${name}.run 2>&1)
     fi
+    actual=$(echo "$actual" | tail -1)
     if [ "$actual" != "$expected" ]; then
         echo "err (got: $actual)"
         fails+=("$name")

@@ -245,7 +245,14 @@ impl Ctxt {
                      jmp {brk_lbl}"
                 )
             }
-            Expr::Print(_e) => todo!(),
+            Expr::Print(e) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl);
+                format!(
+                    "{e_code}\n\
+                     mov rdi, rax\n\
+                     call snek_print"
+                )
+            }
         }
     }
 }
@@ -265,18 +272,23 @@ fn main() -> std::io::Result<()> {
     let mut ctx = Ctxt::new();
     let exit_lbl = "program_exit".to_string();
     let (input_pos, stack) = Stack::new().push(input_var());
+    let entry_code = compile_entry();
     let code = ctx.compile_expr(&expr, &stack, &exit_lbl);
+    let exit_code = compile_exit();
 
     let asm_program = format!(
         "section .text\n\
         global our_code_starts_here\n\
         extern snek_error\n\
+        extern snek_print\n\
         label_error:\n\
         push rsp\n\
         call snek_error\n\
         our_code_starts_here:\n\
+        {entry_code}\n\
         mov [rbp - 8*{input_pos}], rdi\n\
         {code}\n\
+        {exit_code}\n\
         {exit_lbl}:\n\
         ret"
     );
@@ -285,4 +297,21 @@ fn main() -> std::io::Result<()> {
     out_file.write_all(asm_program.as_bytes())?;
 
     Ok(())
+}
+
+fn compile_entry() -> String {
+    let vars = 1000; // TODO: compute *actual* number of variables
+    format!(
+        "push rbp\n\
+         mov rbp, rsp\n\
+         sub rsp, 8*{vars}"
+    )
+}
+
+fn compile_exit() -> String {
+    format!(
+        "mov rsp, rbp\n\
+         pop rbp\n\
+         ret"
+    )
 }

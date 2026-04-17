@@ -6,5 +6,5 @@
       (if (= i input)
           (break res)
           (block
-             (set! res (* res i))
-             (set! i (+ i 1)))))))
+            (set! res (* res i))
+            (set! i (+ i 1)))))))
