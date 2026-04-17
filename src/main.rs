@@ -33,6 +33,27 @@ impl Stack {
     }
 }
 
+#[derive(Debug)]
+enum Ty {
+    Num,
+    Bool,
+}
+
+fn check_ty(ty: Ty, code: u32) -> String {
+    let tag = match ty {
+        Ty::Num => 0,
+        Ty::Bool => 1,
+    };
+    format!(
+        "mov rbx, rax\n\
+        and rbx, 1\n\
+        cmp rbx, {tag}\n\
+        mov rcx, {code}\n\
+        cmovne rdi, rcx\n\
+        jne label_panic_error"
+    )
+}
+
 struct Ctxt {
     counter: usize,
 }
@@ -50,26 +71,26 @@ impl Ctxt {
 
     fn compile_expr(&mut self, e: &Expr, stack: &Stack) -> String {
         match e {
-            Expr::Num(n) => format!("mov rax, {}", *n),
+            Expr::Num(n) => format!("mov rax, {}", *n << 1),
             Expr::Add1(e1) => {
                 let e1_code = self.compile_expr(e1, stack);
                 format!(
                     "{e1_code}\n\
-                 add rax, 1",
+                     add rax, 2",
                 )
             }
             Expr::Sub1(e1) => {
                 let e1_code = self.compile_expr(e1, stack);
                 format!(
                     "{e1_code}\n\
-                 sub rax, 1",
+                    sub rax, 2",
                 )
             }
             Expr::Neg(e1) => {
                 let e1_code = self.compile_expr(e1, stack);
                 format!(
                     "{e1_code}\n\
-                 neg rax",
+                    neg rax",
                 )
             }
             Expr::Var(x) => {
@@ -97,16 +118,20 @@ impl Ctxt {
             Expr::Bin(BinOp::Add, e1, e2) => {
                 // 1. COMPILE e1 into RAX
                 let e1_code = self.compile_expr(e1, stack);
+                let e1_check = check_ty(Ty::Num, 33);
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
                 let e2_code = self.compile_expr(e2, &new_stack);
+                let e2_check = check_ty(Ty::Num, 44);
                 // 3. COMPILE e2 into RAX
                 // 4. ADD RAX, tmp
                 format!(
                     "{e1_code}\n\
-                 mov [rbp - 8*{tmp_pos}], rax\n\
-                 {e2_code}\n\
-                 add rax, [rbp - 8*{tmp_pos}]",
+                     {e1_check}\n\
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     {e2_check}\n\
+                     add rax, [rbp - 8*{tmp_pos}]",
                 )
             }
             Expr::Bin(BinOp::Eq, e1, e2) => {
@@ -115,26 +140,28 @@ impl Ctxt {
                 let e2_code = self.compile_expr(e2, &new_stack);
                 format!(
                     "{e1_code}\n\
-                 mov [rbp - 8*{tmp_pos}], rax\n\
-                 {e2_code}\n\
-                 cmp rax, [rbp - 8*{tmp_pos}]\n\
-                 mov rcx, 1\n\
-                 mov rdx, 0\n\
-                 cmove rax, rcx\n\
-                 cmovne rax, rdx"
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     cmp rax, [rbp - 8*{tmp_pos}]\n\
+                     mov rcx, 3\n\
+                     mov rdx, 1\n\
+                     cmove rax, rcx\n\
+                     cmovne rax, rdx"
                 )
             }
-            Expr::True => format!("mov rax, 1"),
-            Expr::False => format!("mov rax, 0"),
+            Expr::True => format!("mov rax, 3"),
+            Expr::False => format!("mov rax, 1"),
             Expr::If(cond, e1, e2) => {
                 let cond_code = self.compile_expr(cond, stack);
+                let check_cond = check_ty(Ty::Bool, 22);
                 let e1_code = self.compile_expr(e1, stack);
                 let e2_code = self.compile_expr(e2, stack);
                 let lbl = self.fresh_label();
 
                 format!(
                     "{cond_code}\n\
-                     cmp rax, 0\n\
+                     {check_cond}\n\
+                     cmp rax, 1\n\
                      je if_false_{lbl}\n\
                      if_true_{lbl}:\n\
                      {e1_code}\n\
@@ -177,6 +204,10 @@ fn main() -> std::io::Result<()> {
     let asm_program = format!(
         "section .text\n\
         global our_code_starts_here\n\
+        extern snek_error\n\
+        label_panic_error:\n\
+        push rsp\n\
+        call snek_error\n\
         our_code_starts_here:\n\
         {code}\n\
         ret"
