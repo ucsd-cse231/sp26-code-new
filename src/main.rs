@@ -5,7 +5,7 @@ use std::io::prelude::*;
 use expr::Expr;
 use im::HashMap;
 
-use crate::expr::{BinOp, Ty};
+use crate::expr::{BinOp, Ty, input_var};
 
 pub mod expr;
 
@@ -207,7 +207,8 @@ impl Ctxt {
                 */
             }
             Expr::Input => {
-                format!("mov rax, rdi")
+                let input_pos = stack.get(&input_var()).unwrap();
+                format!("mov rax, [rbp - 8*{input_pos}]")
             }
             Expr::Set(x, e) => {
                 let x_pos = match stack.get(x) {
@@ -263,7 +264,8 @@ fn main() -> std::io::Result<()> {
 
     let mut ctx = Ctxt::new();
     let exit_lbl = "program_exit".to_string();
-    let code = ctx.compile_expr(&expr, &Stack::new(), &exit_lbl);
+    let (input_pos, stack) = Stack::new().push(input_var());
+    let code = ctx.compile_expr(&expr, &stack, &exit_lbl);
 
     let asm_program = format!(
         "section .text\n\
@@ -273,6 +275,7 @@ fn main() -> std::io::Result<()> {
         push rsp\n\
         call snek_error\n\
         our_code_starts_here:\n\
+        mov [rbp - 8*{input_pos}], rdi\n\
         {code}\n\
         {exit_lbl}:\n\
         ret"

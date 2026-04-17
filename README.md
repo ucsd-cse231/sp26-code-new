@@ -63,4 +63,6 @@ test?
 
 ## week4-print
 
+1. Move `input` into `[rbp - 8.1]` (instead of squatting on `rdi`)
+
 ## week4-fun
