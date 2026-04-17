@@ -4,46 +4,48 @@ In class lecture code for SP26 CSE 231
 
 ## Checklist
 
-- [] test
-- [] expr
-- [] parse
-- [] eval
+- [*] test
+- [*] expr
+- [*] parse
+- [*] eval
 - [] compile
 
 ## week1-inc
+
 ## week2-let
+
 ## week2-bin
 
 ## week2-if
 
-  true/false/if/eq
-  false=0, true=1
-  test?
+true/false/if/eq
+false=0, true=1
+test?
 
-  update start.rs
-  labels
-  test?
+update start.rs
+labels
+test?
 
 _upcoming_
 
 ## week2-tag
 
-  tags!
-  numbers have lsb 0
-  true = 0b11
-  false= 0b01
-  test?
-  start.rs
-  test?
+tags!
+numbers have lsb 0
+true = 0b11
+false= 0b01
+test?
+start.rs
+test?
 
-  update ops
-  test?
+update ops
+test?
 
-  update print
-  test?
+update print
+test?
 
-  runtime typing!
-  test?
+runtime typing!
+test?
 
 ## week3-set-block
 
@@ -59,9 +61,6 @@ _upcoming_
       | (break e)
 ```
 
-
 ## week4-print
 
-
 ## week4-fun
-

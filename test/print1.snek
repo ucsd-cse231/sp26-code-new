@@ -1,0 +1,4 @@
+; INPUT 100
+; 101
+(let (x (print input))
+  (+ x 1))

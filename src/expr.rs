@@ -33,6 +33,8 @@ pub enum Expr {
     // Week 3 loop/break
     Loop(Box<Expr>),
     Break(Box<Expr>),
+    // Week 4 Print
+    Print(Box<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,7 +58,9 @@ pub fn sub1(e: Expr) -> Expr {
 pub fn negate(e: Expr) -> Expr {
     Expr::Neg(Box::new(e))
 }
-
+pub fn print_(e: Expr) -> Expr {
+    Expr::Print(Box::new(e))
+}
 pub fn add(e1: Expr, e2: Expr) -> Expr {
     Expr::Bin(BinOp::Add, Box::new(e1), Box::new(e2))
 }
@@ -114,6 +118,7 @@ fn parse_expr(s: &Sexp) -> Expr {
             [Sexp::Atom(S(op)), e] if op == "add1" => add1(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "sub1" => sub1(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "negate" => negate(parse_expr(e)),
+            [Sexp::Atom(S(op)), e] if op == "print" => print_(parse_expr(e)),
             [Sexp::Atom(S(op)), bind, e2] if op == "let" => {
                 let (x, e1) = parse_bind(bind);
                 let e2 = parse_expr(e2);
@@ -255,7 +260,6 @@ pub fn eval(e: &Expr, env: &mut Env) -> Result<Val, Err> {
         }
         Expr::Loop(body) => {
             let body_res = eval(body, env);
-            println!("TRACE: loop body = {body:?}, env = {env:?}, body_res = {body_res:?}");
             match body_res {
                 Ok(_) => eval(e, env),
                 Err(Err::Break(v)) => Ok(v),
@@ -263,6 +267,11 @@ pub fn eval(e: &Expr, env: &mut Env) -> Result<Val, Err> {
             }
         }
         Expr::Break(e) => Err(Err::Break(eval(e, env)?)),
+        Expr::Print(e) => {
+            let v = eval(e, env)?;
+            println!("{v:?}");
+            Ok(v)
+        }
     }
 }
 
