@@ -11,29 +11,30 @@ pub mod expr;
 
 struct Stack {
     size: usize,
-    map: HashMap<String, usize>,
+    map: HashMap<String, i32>,
 }
 
 impl Stack {
-    pub fn new() -> Self {
-        Stack {
-            size: 0,
-            map: HashMap::new(),
+    fn new(args: &[&str]) -> Stack {
+        let mut map = HashMap::new();
+        for (i, arg) in args.iter().enumerate() {
+            map = map.update(arg.to_string(), -((i + 2) as i32));
         }
+        Self { size: 0, map }
     }
 
-    fn push(&self, x: String) -> (usize, Stack) {
+    fn push(&self, x: String) -> (i32, Stack) {
         let size = self.size + 1;
-        let map = self.map.update(x, size);
-        (size, Self { size, map })
+        let map = self.map.update(x, size as i32);
+        (size as i32, Self { size, map })
     }
 
-    fn get(&self, x: &String) -> Option<usize> {
+    fn get(&self, x: &String) -> Option<i32> {
         self.map.get(x).copied()
     }
 }
 
-// Does *not* modify `rax`
+// Does *not* modify `rax`; pass `yolo = true` to skip type checking and just return an empty string
 fn test_type(ty: Ty, code: usize, yolo: bool) -> String {
     if yolo {
         return "".to_string();
@@ -253,8 +254,41 @@ impl Ctxt {
                      call snek_print"
                 )
             }
+            Expr::Call1(f, e) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let f_label = entry_label(f);
+                format!(
+                    "{e_code}\n\
+                     push rax\n\
+                     call {f_label}\n\
+                     add rsp, 8"
+                )
+            }
         }
     }
+
+    fn compile_defn(&mut self, defn: &expr::Defn) -> String {
+        let label = entry_label(&defn.name);
+        let entry = compile_entry();
+        let stack = Stack::new(&[&defn.param]);
+        let body = self.compile_expr(&defn.body, &stack, &exit_label());
+        let exit = compile_exit();
+
+        format!(
+            "{label}:\n\
+             {entry}\n\
+             {body}\n\
+             {exit}"
+        )
+    }
+}
+
+fn entry_label(name: &str) -> String {
+    format!("fun_start_{name}")
+}
+
+fn exit_label() -> String {
+    "program_exit".to_string()
 }
 
 fn main() -> std::io::Result<()> {
@@ -267,14 +301,22 @@ fn main() -> std::io::Result<()> {
     let mut in_contents = String::new();
     in_file.read_to_string(&mut in_contents)?;
 
-    let expr = expr::parse(&in_contents);
+    let prog = expr::parse(&in_contents);
 
     let mut ctx = Ctxt::new();
-    let exit_lbl = "program_exit".to_string();
-    let (input_pos, stack) = Stack::new().push(input_var());
+
+    let exit_lbl = exit_label();
+    let (input_pos, stack) = Stack::new(&[]).push(input_var());
     let entry_code = compile_entry();
-    let code = ctx.compile_expr(&expr, &stack, &exit_lbl);
+    let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl);
+
     let exit_code = compile_exit();
+    let defns = prog
+        .defns
+        .iter()
+        .map(|defn| ctx.compile_defn(defn))
+        .collect::<Vec<_>>()
+        .join("\n");
 
     let asm_program = format!(
         "section .text\n\
@@ -282,7 +324,7 @@ fn main() -> std::io::Result<()> {
         extern snek_error\n\
         extern snek_print\n\
         label_error:\n\
-        push rsp\n\
+        push rsp ; stack alignment? not really needed\n\
         call snek_error\n\
         our_code_starts_here:\n\
         {entry_code}\n\
@@ -290,7 +332,8 @@ fn main() -> std::io::Result<()> {
         {code}\n\
         {exit_code}\n\
         {exit_lbl}:\n\
-        ret"
+        ret\n\
+        {defns}"
     );
 
     let mut out_file = File::create(out_name)?;

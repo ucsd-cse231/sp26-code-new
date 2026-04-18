@@ -63,6 +63,84 @@ test?
 
 ## week4-print
 
+```
+  e ::= (print e)
+```
+
 1. Move `input` into `[rbp - 8.1]` (instead of squatting on `rdi`)
 
+2. Modify `Input` so that we read from `input_var()`
+
+3.
+
+```rust
+let input_pos = stack.get(&input_var()).unwrap();
+format!("mov rax, [rbp - 8*{input_pos}]")
+```
+
+4. `Expr`, `parse`, `eval` ...
+
+5. Export `snek_print` to assembly
+
+6. Modify `Print` so that we
+
+```asm
+mov rdi, rax
+call snek_print
+```
+
+5. Do the `rbp`/`rsp` dance in our-code starts here with hack for `vars = 1000`
+
 ## week4-fun
+
+```
+<prog> := <defn>+ <expr>
+
+<defn> := (define (<var> <var>)       <expr>)
+        | (define (<var> <var> <var>) <expr>)
+
+<expr> := …
+        | (<name> <expr>)
+        | (<name> <expr> <expr>)
+```
+
+```rust
+enum Defn {
+  Fun1(String, String, Box<Expr>),
+  Fun2(String, String, String, Box<Expr>),
+}
+
+enum Expr {
+  // ...
+  Call1(String, Box<Expr>),
+  Call2(String, Box<Expr>, Box<Expr>),
+}
+
+pub struct Prog {
+    defns: Vec<Defn>,
+    main: Expr,
+}
+```
+
+```clojure
+; 101
+(fun (incr x)
+  (+ x 1))
+
+(incr 100)
+```
+
+```clojure
+(fun (add x y)
+  (+ x y))
+
+(add input 10)
+```
+
+- grammar
+- tests/semantics
+- parser
+- eval
+- compile-def
+- compile-call
+- compile-main
