@@ -1,0 +1,7 @@
+; 120
+(fun (fac n)
+  (if (= n 0)
+    1
+    (* n (fac (sub1 n)))))
+
+(fac 5)

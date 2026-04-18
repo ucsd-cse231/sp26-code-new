@@ -1,0 +1,2 @@
+; ERROR: Yikes! A run-time error occurred 99.
+(+ true 10)

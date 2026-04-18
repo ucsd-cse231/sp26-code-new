@@ -1,0 +1,2 @@
+; ERROR: Yikes! A run-time error occurred 33.
+(+ 1 false)

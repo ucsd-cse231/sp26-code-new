@@ -1,0 +1,6 @@
+; 99
+(let (i 0)
+  (loop
+    (if (= i 5)
+      (break 99)
+      (set! i (+ i 1)))))
