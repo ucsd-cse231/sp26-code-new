@@ -402,14 +402,24 @@ mod tests {
     #[test]
     fn test_loop_sum() {
         let res = run_file("test/loop0_sum.snek", 6);
-        println!("TRACE: test_loop_sum result = {res:?}");
         assert_eq!(res, Ok(Val::Num(15)));
     }
 
     #[test]
     fn test_loop_fac() {
         let res = run_file("test/loop1_fac.snek", 6);
-        println!("TRACE: test_loop_fac result = {res:?}");
+        assert_eq!(res, Ok(Val::Num(120)));
+    }
+
+    #[test]
+    fn test_fun0() {
+        let res = run_file("test/fun0.snek", 100);
+        assert_eq!(res, Ok(Val::Num(101)));
+    }
+
+    #[test]
+    fn test_fun1() {
+        let res = run_file("test/fun1.snek", 0);
         assert_eq!(res, Ok(Val::Num(120)));
     }
 }

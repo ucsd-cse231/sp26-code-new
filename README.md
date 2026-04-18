@@ -131,10 +131,13 @@ pub struct Prog {
 ```
 
 ```clojure
-(fun (add x y)
-  (+ x y))
+; 120
+(fun (fac n)
+  (if (= n 0)
+    1
+    (* n (fac (sub1 n)))))
 
-(add input 10)
+(fac 5)
 ```
 
 - grammar
