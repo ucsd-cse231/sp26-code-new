@@ -269,7 +269,7 @@ impl Ctxt {
 
     fn compile_defn(&mut self, defn: &expr::Defn) -> String {
         let label = entry_label(&defn.name);
-        let entry = compile_entry();
+        let entry = compile_entry(&defn.body);
         let stack = Stack::new(&[&defn.param]);
         let body = self.compile_expr(&defn.body, &stack, &exit_label());
         let exit = compile_exit();
@@ -307,7 +307,7 @@ fn main() -> std::io::Result<()> {
 
     let exit_lbl = exit_label();
     let (input_pos, stack) = Stack::new(&[]).push(input_var());
-    let entry_code = compile_entry();
+    let entry_code = compile_entry(&prog.main);
     let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl);
 
     let exit_code = compile_exit();
@@ -342,8 +342,8 @@ fn main() -> std::io::Result<()> {
     Ok(())
 }
 
-fn compile_entry() -> String {
-    let vars = 1000; // TODO: compute *actual* number of variables
+fn compile_entry(e: &Expr) -> String {
+    let vars = 1 + max_vars(e);
     format!(
         "push rbp\n\
          mov rbp, rsp\n\
@@ -357,4 +357,21 @@ fn compile_exit() -> String {
          pop rbp\n\
          ret"
     )
+}
+
+fn max_vars(e: &Expr) -> usize {
+    match e {
+        Expr::Num(_) | Expr::True | Expr::False | Expr::Input | Expr::Var(_) => 0,
+        Expr::Add1(e)
+        | Expr::Sub1(e)
+        | Expr::Neg(e)
+        | Expr::Loop(e)
+        | Expr::Break(e)
+        | Expr::Print(e)
+        | Expr::Call1(_, e)
+        | Expr::Set(_, e) => max_vars(e),
+        Expr::If(cond, e1, e2) => max_vars(cond).max(max_vars(e1)).max(max_vars(e2)),
+        Expr::Bin(_, e1, e2) | Expr::Let(_, e1, e2) => 1 + max_vars(e1).max(max_vars(e2)),
+        Expr::Block(es) => es.iter().map(|e| max_vars(e)).max().unwrap_or(0),
+    }
 }
