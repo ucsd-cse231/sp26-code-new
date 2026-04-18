@@ -15,7 +15,7 @@ struct Stack {
 }
 
 impl Stack {
-    fn new(args: &[&str]) -> Stack {
+    fn new(args: &[String]) -> Stack {
         let mut map = HashMap::new();
         for (i, arg) in args.iter().enumerate() {
             map = map.update(arg.to_string(), -((i + 2) as i32));
@@ -264,13 +264,29 @@ impl Ctxt {
                      add rsp, 8"
                 )
             }
+            Expr::Call2(f, e1, e2) => {
+                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let f_label = entry_label(f);
+                format!(
+                    "{e1_code}\n\
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     push rax\n\
+                     mov rax, [rbp - 8*{tmp_pos}]\n\
+                     push rax\n\
+                     call {f_label}\n\
+                     add rsp, 16"
+                )
+            }
         }
     }
 
     fn compile_defn(&mut self, defn: &expr::Defn) -> String {
         let label = entry_label(&defn.name);
         let entry = compile_entry(&defn.body);
-        let stack = Stack::new(&[&defn.param]);
+        let stack = Stack::new(&defn.params[..]);
         let body = self.compile_expr(&defn.body, &stack, &exit_label());
         let exit = compile_exit();
 
@@ -371,7 +387,9 @@ fn max_vars(e: &Expr) -> usize {
         | Expr::Call1(_, e)
         | Expr::Set(_, e) => max_vars(e),
         Expr::If(cond, e1, e2) => max_vars(cond).max(max_vars(e1)).max(max_vars(e2)),
-        Expr::Bin(_, e1, e2) | Expr::Let(_, e1, e2) => 1 + max_vars(e1).max(max_vars(e2)),
+        Expr::Bin(_, e1, e2) | Expr::Let(_, e1, e2) | Expr::Call2(_, e1, e2) => {
+            1 + max_vars(e1).max(max_vars(e2))
+        }
         Expr::Block(es) => es.iter().map(|e| max_vars(e)).max().unwrap_or(0),
     }
 }

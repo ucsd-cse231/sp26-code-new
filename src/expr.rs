@@ -12,7 +12,7 @@ pub enum BinOp {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Defn {
     pub name: String,
-    pub param: String,
+    pub params: Vec<String>,
     pub body: Expr,
 }
 
@@ -44,6 +44,7 @@ pub enum Expr {
     Print(Box<Expr>),
     // Week 4 Fun
     Call1(String, Box<Expr>),
+    Call2(String, Box<Expr>, Box<Expr>),
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -153,10 +154,10 @@ pub fn parse_defn(s: &Sexp) -> Defn {
             let [name, params @ ..] = &es[..] else {
                 panic!("missing function name");
             };
-            if params.len() == 1 {
+            if params.len() >= 1 {
                 Defn {
                     name: parse_ident(name),
-                    param: parse_ident(&params[0]),
+                    params: params.iter().map(|p| parse_ident(p)).collect(),
                     body: parse_expr(body),
                 }
             } else {
@@ -200,6 +201,11 @@ fn parse_expr(s: &Sexp) -> Expr {
             [Sexp::Atom(S(op)), e] if op == "loop" => loop_(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "break" => break_(parse_expr(e)),
             [Sexp::Atom(S(f)), e1] => Expr::Call1(f.to_string(), Box::new(parse_expr(e1))),
+            [Sexp::Atom(S(f)), e1, e2] => Expr::Call2(
+                f.to_string(),
+                Box::new(parse_expr(e1)),
+                Box::new(parse_expr(e2)),
+            ),
             _ => panic!("parse error (1) {}", s),
         },
         _ => panic!("parse error (2) {}", s),
@@ -346,7 +352,16 @@ pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
         Expr::Call1(f, e1) => {
             let v = eval(e1, env, funs)?;
             let f_def = funs.get(f).unwrap();
-            let mut f_env = Env::new().update(f_def.param.clone(), v);
+            let mut f_env = Env::new().update(f_def.params[0].clone(), v);
+            eval(&f_def.body, &mut f_env, funs)
+        }
+        Expr::Call2(f, e1, e2) => {
+            let v1 = eval(e1, env, funs)?;
+            let v2 = eval(e2, env, funs)?;
+            let f_def = funs.get(f).unwrap();
+            let mut f_env = Env::new()
+                .update(f_def.params[0].clone(), v1)
+                .update(f_def.params[1].clone(), v2);
             eval(&f_def.body, &mut f_env, funs)
         }
     }
@@ -421,5 +436,11 @@ mod tests {
     fn test_fun1() {
         let res = run_file("test/fun1.snek", 0);
         assert_eq!(res, Ok(Val::Num(120)));
+    }
+
+    #[test]
+    fn test_fun2() {
+        let res = run_file("test/fun2.snek", 0);
+        assert_eq!(res, Ok(Val::Num(55)));
     }
 }

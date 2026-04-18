@@ -147,4 +147,4 @@ pub struct Prog {
 - compile-def
 - compile-call
 - compile-main
-- fun-entry (vars)
+- fun-entry (vars = 1000)
