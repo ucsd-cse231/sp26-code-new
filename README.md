@@ -96,8 +96,8 @@ call snek_print
 ```
 <prog> := <defn>+ <expr>
 
-<defn> := (define (<var> <var>)       <expr>)
-        | (define (<var> <var> <var>) <expr>)
+<defn> := (fun (<var> <var>)       <expr>)
+        | (fun (<var> <var> <var>) <expr>)
 
 <expr> := …
         | (<name> <expr>)
@@ -105,9 +105,10 @@ call snek_print
 ```
 
 ```rust
-enum Defn {
-  Fun1(String, String, Box<Expr>),
-  Fun2(String, String, String, Box<Expr>),
+struct Defn {
+  name: String,
+  params: Vec<String>,
+  body: Box<Expr>,
 }
 
 enum Expr {
@@ -117,8 +118,8 @@ enum Expr {
 }
 
 pub struct Prog {
-    defns: Vec<Defn>,
-    main: Expr,
+  defns: Vec<Defn>,
+  main: Expr,
 }
 ```
 
@@ -148,3 +149,5 @@ pub struct Prog {
 - compile-call
 - compile-main
 - fun-entry (vars = 1000)
+
+## week4-tailrec
