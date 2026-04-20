@@ -2,50 +2,152 @@
 
 In class lecture code for SP26 CSE 231
 
-*done*
+## Checklist
 
-- week1-inc
-- week2-let
-- week2-bin
+- [*] test
+- [*] expr
+- [*] parse
+- [*] eval
+- [] compile
 
-*upcoming*
+## week1-inc
 
-- week2-if <------ HEREHEREHERE
+## week2-let
 
-  input
-    - Expr::Input
-    - Parse? `input`
-    - eval?
-    - runtime?
-    - compile?
+## week2-bin
 
-  true/false/if/eq
-  false=0, true=1
-  test?
+## week2-if
 
-  update start.rs
-  labels
-  test?
+true/false/if/eq
+false=0, true=1
+test?
 
-- week2-tag
-  
-  tags!
-  numbers have lsb 0
-  true = 0b11
-  false= 0b01
-  test?
-  start.rs
-  test?
+update start.rs
+labels
+test?
 
-  update ops
-  test?
+_upcoming_
 
-  update print
-  test?
+## week2-tag
 
-  runtime typing!
-  test?
+tags!
+numbers have lsb 0
+true = 0b11
+false= 0b01
+test?
+start.rs
+test?
 
-- week3-input
+update ops
+test?
 
-- week3-set-loop-break
+update print
+test?
+
+runtime typing!
+test?
+
+## week3-set-block
+
+```
+  e ::= (set! x e)
+      | (block e1 e2 ... en)
+```
+
+## week3-loop-break
+
+```
+  e ::= (loop e)
+      | (break e)
+```
+
+## week4-print
+
+```
+  e ::= (print e)
+```
+
+1. Move `input` into `[rbp - 8.1]` (instead of squatting on `rdi`)
+
+2. Modify `Input` so that we read from `input_var()`
+
+3.
+
+```rust
+let input_pos = stack.get(&input_var()).unwrap();
+format!("mov rax, [rbp - 8*{input_pos}]")
+```
+
+4. `Expr`, `parse`, `eval` ...
+
+5. Export `snek_print` to assembly
+
+6. Modify `Print` so that we
+
+```asm
+mov rdi, rax
+call snek_print
+```
+
+5. Do the `rbp`/`rsp` dance in our-code starts here with hack for `vars = 1000`
+
+## week4-fun
+
+```
+<prog> := <defn>+ <expr>
+
+<defn> := (fun (<var> <var>)       <expr>)
+        | (fun (<var> <var> <var>) <expr>)
+
+<expr> := …
+        | (<name> <expr>)
+        | (<name> <expr> <expr>)
+```
+
+```rust
+struct Defn {
+  name: String,
+  params: Vec<String>,
+  body: Box<Expr>,
+}
+
+enum Expr {
+  // ...
+  Call1(String, Box<Expr>),
+  Call2(String, Box<Expr>, Box<Expr>),
+}
+
+pub struct Prog {
+  defns: Vec<Defn>,
+  main: Expr,
+}
+```
+
+```clojure
+; 101
+(fun (incr x)
+  (+ x 1))
+
+(incr 100)
+```
+
+```clojure
+; 120
+(fun (fac n)
+  (if (= n 0)
+    1
+    (* n (fac (sub1 n)))))
+
+(fac 5)
+```
+
+- grammar
+- tests/semantics
+- parser
+- eval
+- compile-def
+- compile-call
+- compile-main
+- fun-entry (vars = 1000)
+
+## week4-tailrec
