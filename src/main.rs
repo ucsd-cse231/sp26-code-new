@@ -69,25 +69,25 @@ impl Ctxt {
         n
     }
 
-    fn compile_expr(&mut self, e: &Expr, stack: &Stack) -> String {
+    fn compile_expr(&mut self, e: &Expr, stack: &Stack, brk_label: &str) -> String {
         match e {
             Expr::Num(n) => format!("mov rax, {}", *n << 1),
             Expr::Add1(e1) => {
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 format!(
                     "{e1_code}\n\
                      add rax, 2",
                 )
             }
             Expr::Sub1(e1) => {
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 format!(
                     "{e1_code}\n\
                     sub rax, 2",
                 )
             }
             Expr::Neg(e1) => {
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 format!(
                     "{e1_code}\n\
                     neg rax",
@@ -102,9 +102,9 @@ impl Ctxt {
             }
 
             Expr::Let(x, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 let (x_pos, new_stack) = stack.push(x.to_string());
-                let e2_code = self.compile_expr(e2, &new_stack);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_label);
                 format!(
                     "{e1_code}\n\
                  mov [rbp - 8*{x_pos}], rax\n\
@@ -117,11 +117,11 @@ impl Ctxt {
             }
             Expr::Bin(BinOp::Add, e1, e2) => {
                 // 1. COMPILE e1 into RAX
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 let e1_check = check_ty(Ty::Num, 33);
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_label);
                 let e2_check = check_ty(Ty::Num, 44);
                 // 3. COMPILE e2 into RAX
                 // 4. ADD RAX, tmp
@@ -135,9 +135,9 @@ impl Ctxt {
                 )
             }
             Expr::Bin(BinOp::Eq, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_label);
                 format!(
                     "{e1_code}\n\
                      mov [rbp - 8*{tmp_pos}], rax\n\
@@ -152,10 +152,10 @@ impl Ctxt {
             Expr::True => format!("mov rax, 3"),
             Expr::False => format!("mov rax, 1"),
             Expr::If(cond, e1, e2) => {
-                let cond_code = self.compile_expr(cond, stack);
+                let cond_code = self.compile_expr(cond, stack, brk_label);
                 let check_cond = check_ty(Ty::Bool, 22);
-                let e1_code = self.compile_expr(e1, stack);
-                let e2_code = self.compile_expr(e2, stack);
+                let e1_code = self.compile_expr(e1, stack, brk_label);
+                let e2_code = self.compile_expr(e2, stack, brk_label);
                 let lbl = self.fresh_label();
 
                 format!(
@@ -183,6 +183,42 @@ impl Ctxt {
                 */
             }
             Expr::Input => format!("mov rax, rdi"),
+            Expr::Set(x, e) => {
+                let e_code = self.compile_expr(e, stack, brk_label);
+                let x_pos = match stack.get(x) {
+                    Some(x_pos) => x_pos,
+                    None => panic!("ERROR: unbound variable `{x}`"),
+                };
+                format!(
+                    "{e_code}\n\
+                     mov [rbp - 8*{x_pos}], rax"
+                )
+            }
+
+            Expr::Block(exprs) => exprs
+                .iter()
+                .map(|e| self.compile_expr(e, stack, brk_label))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Expr::Loop(expr) => {
+                let label = self.fresh_label();
+                let loop_start = format!("loop_start_{label}");
+                let loop_exit = format!("loop_exit_{label}");
+                let e_code = self.compile_expr(expr, stack, &loop_exit);
+                format!(
+                    "{loop_start}:\n\
+                    {e_code}\n\
+                    jmp loop_start\n\
+                    {loop_exit}"
+                )
+            }
+            Expr::Break(expr) => {
+                let e_code = self.compile_expr(expr, stack, brk_label);
+                format!(
+                    "{e_code}\n\
+                     jmp {brk_label}"
+                )
+            }
         }
     }
 }
@@ -199,7 +235,7 @@ fn main() -> std::io::Result<()> {
 
     let expr = expr::parse_expr(&sexp::parse(&in_contents).unwrap());
     let mut ctx = Ctxt::new();
-    let code = ctx.compile_expr(&expr, &Stack::new());
+    let code = ctx.compile_expr(&expr, &Stack::new(), "our_code_exists_here");
 
     let asm_program = format!(
         "section .text\n\
@@ -210,6 +246,7 @@ fn main() -> std::io::Result<()> {
         call snek_error\n\
         our_code_starts_here:\n\
         {code}\n\
+        our_code_exists_here:\n\
         ret"
     );
 
@@ -233,7 +270,7 @@ mod test {
             Box::new(Expr::Num(10)),
             Box::new(Expr::Add1(Box::new(Expr::Var("x".to_string())))),
         );
-        assert_eq!(eval(&e, &HashMap::new()), 11);
+        assert_eq!(eval(&e, &mut HashMap::new()), 11);
     }
 }
 
