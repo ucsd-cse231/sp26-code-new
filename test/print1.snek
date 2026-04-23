@@ -1,0 +1,5 @@
+(let (x1 100)
+(let (x2 200)
+   (block 
+      (print x1)
+      (print x2))))
