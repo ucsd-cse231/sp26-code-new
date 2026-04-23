@@ -240,6 +240,19 @@ impl Ctxt {
                      jmp {brk_lbl}"
                 )
             }
+            Expr::Print(e) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let (tmp_pos, _) = stack.push("#@#@#".to_string());
+                format!(
+                    "{e_code}\n\
+                     mov [rbp - 8 * {tmp_pos}], rdi\n\
+                     ; push rdi
+                     mov rdi, rax\n\
+                     call snek_print\n\
+                     ; pop rdi
+                     mov rdi, [rbp - 8 * {tmp_pos}]"
+                )
+            }
         }
     }
 }
@@ -264,6 +277,7 @@ fn main() -> std::io::Result<()> {
         "section .text\n\
         global our_code_starts_here\n\
         extern snek_error\n\
+        extern snek_print\n\
         label_error:\n\
         push rsp\n\
         call snek_error\n\

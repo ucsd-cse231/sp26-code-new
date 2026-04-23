@@ -37,6 +37,7 @@ pub fn snek_error(errcode: i64) {
     std::process::exit(1);
 }
 
+#[export_name = "\x01snek_print"]
 fn snek_print(val: i64) -> i64 {
     if val == 1 {
         println!("false");

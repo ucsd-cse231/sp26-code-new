@@ -33,6 +33,8 @@ pub enum Expr {
     // Week 3 loop/break
     Loop(Box<Expr>),
     Break(Box<Expr>),
+    // Week 4 print
+    Print(Box<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -79,6 +81,10 @@ fn loop_(e: Expr) -> Expr {
 
 fn break_(e: Expr) -> Expr {
     Expr::Break(Box::new(e))
+}
+
+fn print_(e: Expr) -> Expr {
+    Expr::Print(Box::new(e))
 }
 
 pub fn expr0() -> Expr {
@@ -133,6 +139,7 @@ fn parse_expr(s: &Sexp) -> Expr {
             }
             [Sexp::Atom(S(op)), e] if op == "loop" => loop_(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "break" => break_(parse_expr(e)),
+            [Sexp::Atom(S(op)), e] if op == "print" => print_(parse_expr(e)),
             _ => panic!("parse error (1) {}", s),
         },
         _ => panic!("parse error (2) {}", s),
@@ -255,7 +262,6 @@ pub fn eval(e: &Expr, env: &mut Env) -> Result<Val, Err> {
         }
         Expr::Loop(body) => {
             let body_res = eval(body, env);
-            println!("TRACE: loop body = {body:?}, env = {env:?}, body_res = {body_res:?}");
             match body_res {
                 Ok(_) => eval(e, env),
                 Err(Err::Break(v)) => Ok(v),
@@ -263,6 +269,11 @@ pub fn eval(e: &Expr, env: &mut Env) -> Result<Val, Err> {
             }
         }
         Expr::Break(e) => Err(Err::Break(eval(e, env)?)),
+        Expr::Print(e) => {
+            let val = eval(e, env)?;
+            println!("{val:?}");
+            Ok(val)
+        }
     }
 }
 
