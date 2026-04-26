@@ -5,7 +5,7 @@ use std::io::prelude::*;
 use expr::Expr;
 use im::HashMap;
 
-use crate::expr::{BinOp, Ty};
+use crate::expr::{BinOp, Defn, Prog, Ty};
 
 pub mod expr;
 
@@ -61,6 +61,20 @@ impl Ctxt {
         let n = self.counter;
         self.counter = n + 1;
         n
+    }
+
+    fn compile_defn(&mut self, d: &Defn, exit_lbl: &str) -> String {
+        todo!()
+    }
+    fn compile_prog(&mut self, p: &Prog, exit_lbl: &str) -> String {
+        let main_code = self.compile_expr(&p.main, &Stack::new(), exit_lbl);
+        let defs_code = p
+            .defns
+            .iter()
+            .map(|def| self.compile_defn(def, exit_lbl))
+            .collect::<Vec<_>>()
+            .join("\n");
+        todo!()
     }
 
     fn compile_expr(&mut self, e: &Expr, stack: &Stack, brk_lbl: &str) -> String {
@@ -267,11 +281,12 @@ fn main() -> std::io::Result<()> {
     let mut in_contents = String::new();
     in_file.read_to_string(&mut in_contents)?;
 
-    let expr = expr::parse(&in_contents);
+    let prog = expr::parse(&in_contents);
 
     let mut ctx = Ctxt::new();
     let exit_lbl = "program_exit".to_string();
-    let code = ctx.compile_expr(&expr, &Stack::new(), &exit_lbl);
+    // let code = ctx.compile_expr(&prog, &Stack::new(), &exit_lbl);
+    let code = ctx.compile_prog(&prog, &exit_lbl);
 
     let asm_program = format!(
         "section .text\n\
