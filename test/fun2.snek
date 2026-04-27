@@ -1,0 +1,8 @@
+; 55
+(fun (sum n acc)
+    (if (= n 0)
+        acc
+        (sum (sub1 n) (+ acc n))
+    ))
+
+(sum 10 0)
