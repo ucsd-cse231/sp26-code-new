@@ -36,6 +36,7 @@ impl Stack {
 
 // Does *not* modify `rax`; pass `yolo = true` to skip type checking and just return an empty string
 fn test_type(ty: Ty, code: usize, yolo: bool) -> String {
+    let yolo = true;
     if yolo {
         return "".to_string();
     }

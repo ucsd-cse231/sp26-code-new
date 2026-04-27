@@ -1,0 +1,12 @@
+; INPUT 1000000
+; 500000500000
+(fun (sum_helper n acc)
+    (if (<= n 0)
+        acc
+        (sum_helper (sub1 n) (+ acc n))
+    ))
+
+(fun (sum n)
+    (sum_helper n 0))
+
+(sum input)
