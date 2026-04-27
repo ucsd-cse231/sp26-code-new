@@ -1,0 +1,9 @@
+; INPUT 1000000
+; 99
+(fun (foo n)
+    (if (<= n 0)
+        99
+        (foo (sub1 n))
+    ))
+
+(foo input)
