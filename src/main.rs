@@ -129,6 +129,21 @@ impl Ctxt {
                  cmovne rax, rdx"
                 )
             }
+            Expr::Bin(BinOp::Le, e1, e2) => {
+                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                format!(
+                    "{e1_code}\n\
+                 mov [rbp - 8*{tmp_pos}], rax\n\
+                 {e2_code}\n\
+                 cmp rax, [rbp - 8*{tmp_pos}]\n\
+                 mov rcx, 3\n\
+                 mov rdx, 1\n\
+                 cmovge rax, rcx\n\
+                 cmovl  rax, rdx"
+                )
+            }
             Expr::Bin(BinOp::Add, e1, e2) => {
                 // 1. COMPILE e1 into RAX
                 let e1_code = self.compile_expr(e1, stack, brk_lbl);

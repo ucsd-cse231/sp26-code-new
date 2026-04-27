@@ -150,4 +150,11 @@ pub struct Prog {
 - compile-main
 - fun-entry (vars = 1000)
 
-## week4-tailrec
+## week5-tailrec
+
+- tests/semantics
+- compile-def
+- compile-call
+- compile-main
+
+

@@ -7,6 +7,7 @@ pub enum BinOp {
     Add,
     Mul,
     Eq,
+    Le,
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -87,6 +88,10 @@ pub fn mul(e1: Expr, e2: Expr) -> Expr {
 
 pub fn eq(e1: Expr, e2: Expr) -> Expr {
     Expr::Bin(BinOp::Eq, Box::new(e1), Box::new(e2))
+}
+
+pub fn le(e1: Expr, e2: Expr) -> Expr {
+    Expr::Bin(BinOp::Le, Box::new(e1), Box::new(e2))
 }
 
 pub fn ite(e1: Expr, e2: Expr, e3: Expr) -> Expr {
@@ -189,6 +194,7 @@ fn parse_expr(s: &Sexp) -> Expr {
             [Sexp::Atom(S(op)), e1, e2] if op == "+" => add(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2] if op == "*" => mul(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2] if op == "=" => eq(parse_expr(e1), parse_expr(e2)),
+            [Sexp::Atom(S(op)), e1, e2] if op == "<=" => le(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2, e3] if op == "if" => {
                 ite(parse_expr(e1), parse_expr(e2), parse_expr(e3))
             }
@@ -281,6 +287,7 @@ fn eval_var(x: &String, env: &Env) -> Result<Val, Err> {
 fn eval_bin(op: &BinOp, v1: Val, v2: Val) -> Result<Val, Err> {
     match (op, v1, v2) {
         (BinOp::Eq, v1, v2) => Ok(Val::Bool(v1 == v2)),
+        (BinOp::Le, v1, v2) => Ok(Val::Bool(v1 <= v2)),
         (BinOp::Add, Val::Num(n1), Val::Num(n2)) => Ok(Val::Num(n1 + n2)),
         (BinOp::Mul, Val::Num(n1), Val::Num(n2)) => Ok(Val::Num(n1 * n2)),
         (_, v1, v2) => Err(Err::TypeError(format!(
