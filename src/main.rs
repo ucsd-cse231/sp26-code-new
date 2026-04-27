@@ -36,7 +36,6 @@ impl Stack {
 
 // Does *not* modify `rax`; pass `yolo = true` to skip type checking and just return an empty string
 fn test_type(ty: Ty, code: usize, yolo: bool) -> String {
-    let yolo = true;
     if yolo {
         return "".to_string();
     }
@@ -69,25 +68,25 @@ impl Ctxt {
         n
     }
 
-    fn compile_expr(&mut self, e: &Expr, stack: &Stack, brk_lbl: &str) -> String {
+    fn compile_expr(&mut self, e: &Expr, stack: &Stack, brk_lbl: &str, tr: bool) -> String {
         match e {
             Expr::Num(n) => format!("mov rax, {}", *n << 1),
             Expr::Add1(e1) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
                  add rax, 2",
                 )
             }
             Expr::Sub1(e1) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
                  sub rax, 2",
                 )
             }
             Expr::Neg(e1) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
                  neg rax",
@@ -102,9 +101,9 @@ impl Ctxt {
             }
 
             Expr::Let(x, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let (x_pos, new_stack) = stack.push(x.to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, tr);
                 format!(
                     "{e1_code}\n\
                  mov [rbp - 8*{x_pos}], rax\n\
@@ -116,9 +115,9 @@ impl Ctxt {
                 // 3. compute e2
             }
             Expr::Bin(BinOp::Eq, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
                  mov [rbp - 8*{tmp_pos}], rax\n\
@@ -131,9 +130,9 @@ impl Ctxt {
                 )
             }
             Expr::Bin(BinOp::Le, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
                  mov [rbp - 8*{tmp_pos}], rax\n\
@@ -147,12 +146,12 @@ impl Ctxt {
             }
             Expr::Bin(BinOp::Add, e1, e2) => {
                 // 1. COMPILE e1 into RAX
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let e1_test = test_type(Ty::Num, 99, false);
 
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 let e2_test = test_type(Ty::Num, 33, false);
                 // 3. COMPILE e2 into RAX
                 // 4. ADD RAX, tmp
@@ -169,12 +168,12 @@ impl Ctxt {
 
             Expr::Bin(BinOp::Mul, e1, e2) => {
                 // 1. COMPILE e1 into RAX
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let e1_test = test_type(Ty::Num, 99, false);
 
                 // 2. SAVE RAX as tmp on stack
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 let e2_test = test_type(Ty::Num, 33, false);
                 // 3. COMPILE e2 into RAX
                 // 4. MUL RAX, tmp
@@ -193,10 +192,10 @@ impl Ctxt {
             Expr::True => format!("mov rax, 3"),  // 0b11
             Expr::False => format!("mov rax, 1"), // 0b01
             Expr::If(cond, e1, e2) => {
-                let cond_code = self.compile_expr(cond, stack, brk_lbl);
+                let cond_code = self.compile_expr(cond, stack, brk_lbl, false);
                 let cond_test = test_type(Ty::Bool, 44, false);
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
-                let e2_code = self.compile_expr(e2, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, tr);
+                let e2_code = self.compile_expr(e2, stack, brk_lbl, tr);
                 let lbl = self.fresh_label();
 
                 format!(
@@ -232,22 +231,25 @@ impl Ctxt {
                     Some(x_pos) => x_pos,
                     None => panic!("ERROR: unbound variable `{x}`"),
                 };
-                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
                 format!(
                     "{e_code}\n\
                      mov [rbp - 8*{x_pos}], rax",
                 )
             }
-            Expr::Block(es) => es
-                .iter()
-                .map(|e| self.compile_expr(e, stack, brk_lbl))
-                .collect::<Vec<_>>()
-                .join("\n"),
+            Expr::Block(es) => {
+                let n = es.len();
+                es.iter()
+                    .enumerate()
+                    .map(|(i, e)| self.compile_expr(e, stack, brk_lbl, i != n - 1))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
             Expr::Loop(body) => {
                 let lbl = self.fresh_label();
                 let start_lbl = format!("loop_start_{lbl}");
                 let exit_lbl = format!("loop_exit_{lbl}");
-                let body_code = self.compile_expr(body, stack, &exit_lbl);
+                let body_code = self.compile_expr(body, stack, &exit_lbl, false);
                 format!(
                     "{start_lbl}:\n\
                      {body_code}\n\
@@ -256,14 +258,14 @@ impl Ctxt {
                 )
             }
             Expr::Break(e) => {
-                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
                 format!(
                     "{e_code}\n\
                      jmp {brk_lbl}"
                 )
             }
             Expr::Print(e) => {
-                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
                 format!(
                     "{e_code}\n\
                      mov rdi, rax\n\
@@ -271,7 +273,7 @@ impl Ctxt {
                 )
             }
             Expr::Call1(f, e) => {
-                let e_code = self.compile_expr(e, stack, brk_lbl);
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
                 let f_label = entry_label(f);
                 format!(
                     "{e_code}\n\
@@ -281,9 +283,9 @@ impl Ctxt {
                 )
             }
             Expr::Call2(f, e1, e2) => {
-                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
-                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 let f_label = entry_label(f);
                 format!(
                     "{e1_code}\n\
@@ -303,7 +305,7 @@ impl Ctxt {
         let label = entry_label(&defn.name);
         let entry = compile_entry(&defn.body);
         let stack = Stack::new(&defn.params[..]);
-        let body = self.compile_expr(&defn.body, &stack, &exit_label());
+        let body = self.compile_expr(&defn.body, &stack, &exit_label(), true);
         let exit = compile_exit();
 
         format!(
@@ -340,7 +342,7 @@ fn main() -> std::io::Result<()> {
     let exit_lbl = exit_label();
     let (input_pos, stack) = Stack::new(&[]).push(input_var());
     let entry_code = compile_entry(&prog.main);
-    let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl);
+    let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl, false);
 
     let exit_code = compile_exit();
     let defns = prog
