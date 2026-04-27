@@ -275,34 +275,59 @@ impl Ctxt {
             Expr::Call1(f, e) => {
                 let e_code = self.compile_expr(e, stack, brk_lbl, false);
                 let f_label = entry_label(f);
-                format!(
-                    "{e_code}\n\
-                     push rax\n\
-                     call {f_label}\n\
-                     add rsp, 8"
-                )
+                let f_body_label = body_label(f);
+                if tr {
+                    format!(
+                        "{e_code}\n\
+                         mov [rbp - 8*-2], rax\n\
+                         jmp {f_body_label}"
+                    )
+                } else {
+                    format!(
+                        "{e_code}\n\
+                         push rax\n\
+                         call {f_label}\n\
+                         add rsp, 8"
+                    )
+                }
             }
             Expr::Call2(f, e1, e2) => {
                 let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 let f_label = entry_label(f);
-                format!(
-                    "{e1_code}\n\
-                     mov [rbp - 8*{tmp_pos}], rax\n\
-                     {e2_code}\n\
-                     push rax\n\
-                     mov rax, [rbp - 8*{tmp_pos}]\n\
-                     push rax\n\
-                     call {f_label}\n\
-                     add rsp, 16"
-                )
+                let f_body_label = body_label(f);
+                if tr {
+                    // TAIL CALL
+                    format!(
+                        "{e1_code}\n\
+                         mov [rbp - 8*{tmp_pos}], rax\n\
+                         {e2_code}\n\
+                         mov [rbp - 8*-3], rax\n\
+                         mov rax, [rbp - 8*{tmp_pos}]\n\
+                         mov [rbp - 8*-2], rax\n\
+                         jmp {f_body_label}"
+                    )
+                } else {
+                    // REGULAR CALL
+                    format!(
+                        "{e1_code}\n\
+                         mov [rbp - 8*{tmp_pos}], rax\n\
+                         {e2_code}\n\
+                         push rax\n\
+                         mov rax, [rbp - 8*{tmp_pos}]\n\
+                         push rax\n\
+                         call {f_label}\n\
+                         add rsp, 16"
+                    )
+                }
             }
         }
     }
 
     fn compile_defn(&mut self, defn: &expr::Defn) -> String {
         let label = entry_label(&defn.name);
+        let body_label = body_label(&defn.name);
         let entry = compile_entry(&defn.body);
         let stack = Stack::new(&defn.params[..]);
         let body = self.compile_expr(&defn.body, &stack, &exit_label(), true);
@@ -311,6 +336,7 @@ impl Ctxt {
         format!(
             "{label}:\n\
              {entry}\n\
+             {body_label}:\n\
              {body}\n\
              {exit}"
         )
@@ -319,6 +345,10 @@ impl Ctxt {
 
 fn entry_label(name: &str) -> String {
     format!("fun_start_{name}")
+}
+
+fn body_label(name: &str) -> String {
+    format!("fun_body_{name}")
 }
 
 fn exit_label() -> String {
