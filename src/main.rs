@@ -341,21 +341,21 @@ fn main() -> std::io::Result<()> {
     let mut ctx = Ctxt::new();
     let exit_lbl = "program_exit".to_string();
     // let code = ctx.compile_expr(&prog, &Stack::new(), &exit_lbl);
-    let code = ctx.compile_prog(&prog, &exit_lbl);
+    let asm_program = ctx.compile_prog(&prog, &exit_lbl);
 
-    let asm_program = format!(
-        "section .text\n\
-        global our_code_starts_here\n\
-        extern snek_error\n\
-        extern snek_print\n\
-        label_error:\n\
-        push rsp\n\
-        call snek_error\n\
-        our_code_starts_here:\n\
-        {code}\n\
-        {exit_lbl}:\n\
-        ret"
-    );
+    // let asm_program = format!(
+    //     "section .text\n\
+    //     global our_code_starts_here\n\
+    //     extern snek_error\n\
+    //     extern snek_print\n\
+    //     label_error:\n\
+    //     push rsp\n\
+    //     call snek_error\n\
+    //     our_code_starts_here:\n\
+    //     {code}\n\
+    //     {exit_lbl}:\n\
+    //     ret"
+    // );
 
     let mut out_file = File::create(out_name)?;
     out_file.write_all(asm_program.as_bytes())?;
