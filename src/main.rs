@@ -11,7 +11,7 @@ pub mod expr;
 
 struct Stack {
     size: usize,
-    map: HashMap<String, usize>,
+    map: HashMap<String, isize>,
 }
 
 impl Stack {
@@ -22,13 +22,19 @@ impl Stack {
         }
     }
 
+    pub fn params(x: String) -> Self {
+        let mut map = HashMap::new();
+        map.insert(x, -2);
+        Stack { size: 0, map }
+    }
+
     fn push(&self, x: String) -> (usize, Stack) {
         let size = self.size + 1;
-        let map = self.map.update(x, size);
+        let map = self.map.update(x, size as isize);
         (size, Self { size, map })
     }
 
-    fn get(&self, x: &String) -> Option<usize> {
+    fn get(&self, x: &String) -> Option<isize> {
         self.map.get(x).copied()
     }
 }
@@ -63,9 +69,35 @@ impl Ctxt {
         n
     }
 
-    fn compile_defn(&mut self, d: &Defn, exit_lbl: &str) -> String {
-        todo!()
+    fn compile_setup(&self) -> String {
+        format!(
+            "push rbp\n\
+             mov rbp, rsp\n\
+             sub rsp, 50 * 8"
+        )
     }
+
+    fn compile_teardown(&self) -> String {
+        format!(
+            "mov rsp, rbp\n\
+             pop rbp\n\
+             ret"
+        )
+    }
+
+    fn compile_defn(&mut self, d: &Defn, exit_lbl: &str) -> String {
+        let setup = self.compile_setup();
+        let body = self.compile_expr(&d.body, &Stack::params(d.param.to_string()), exit_lbl);
+        let teardown = self.compile_teardown();
+        let name = &d.name;
+        format!(
+            "{name}:\n
+             {setup}\n\
+             {body}\n\
+             {teardown}"
+        )
+    }
+
     fn compile_prog(&mut self, p: &Prog, exit_lbl: &str) -> String {
         let main_code = self.compile_expr(&p.main, &Stack::new(), exit_lbl);
         let defs_code = p
@@ -74,7 +106,21 @@ impl Ctxt {
             .map(|def| self.compile_defn(def, exit_lbl))
             .collect::<Vec<_>>()
             .join("\n");
-        todo!()
+
+        format!(
+            "section .text\n\
+             global our_code_starts_here\n\
+             extern snek_error\n\
+             extern snek_print\n\
+             label_error:\n\
+             push rsp\n\
+             call snek_error\n\
+             our_code_starts_here:\n\
+             {main_code}\n\
+             {exit_lbl}:\n\
+             ret\n\
+             {defs_code}"
+        )
     }
 
     fn compile_expr(&mut self, e: &Expr, stack: &Stack, brk_lbl: &str) -> String {
@@ -84,7 +130,7 @@ impl Ctxt {
                 let e1_code = self.compile_expr(e1, stack, brk_lbl);
                 format!(
                     "{e1_code}\n\
-                 add rax, 2",
+                     add rax, 2",
                 )
             }
             Expr::Sub1(e1) => {
@@ -265,6 +311,15 @@ impl Ctxt {
                      call snek_print\n\
                      ; pop rdi
                      mov rdi, [rbp - 8 * {tmp_pos}]"
+                )
+            }
+            Expr::Call1(f, e) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl);
+                format!(
+                    "{e_code}\n\
+                     push rax\n\
+                     call {f}\n\
+                     add rsp, 8"
                 )
             }
         }
