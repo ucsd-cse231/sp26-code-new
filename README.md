@@ -152,9 +152,35 @@ pub struct Prog {
 
 ## week5-tailrec
 
-- tests/semantics
-- compile-def
-- compile-call
-- compile-main
+1. le: (Skippable, just use `=` for tests)
 
+- parse, eval, compile
 
+2. test /semantics
+
+- fun2.snek (with INPUT = 1000000 OUTPUT = 500000500000)
+- do not want stack overflow!
+
+3. what is a TAIL CALL?
+
+- examples by rewriting / haskell style
+
+4. intuition for how to compile tail calls?
+
+- side-by-side asm (`asm/fun2_rec.s` vs `asm/fun2_tr.s`)
+
+5. identifying tail calls
+
+- grammar
+- example
+- tr: bool in `compile-expr`
+
+6. implementing tail calls
+
+- compile-def: `body_label` (after STACK SETUP, before actual body)
+- compile-call: if tr, then jump to `fun_body` instead of call
+
+7. pitfalls
+
+- mutual rec
+- multipe args
