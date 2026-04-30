@@ -99,6 +99,8 @@ impl Ctxt {
     }
 
     fn compile_prog(&mut self, p: &Prog, exit_lbl: &str) -> String {
+        let setup = self.compile_setup();
+        let teardown = self.compile_teardown();
         let main_code = self.compile_expr(&p.main, &Stack::new(), exit_lbl);
         let defs_code = p
             .defns
@@ -116,9 +118,10 @@ impl Ctxt {
              push rsp\n\
              call snek_error\n\
              our_code_starts_here:\n\
+             {setup}\n\
              {main_code}\n\
              {exit_lbl}:\n\
-             ret\n\
+             {teardown}\n\
              {defs_code}"
         )
     }
