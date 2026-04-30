@@ -1,6 +1,6 @@
-use std::env;
 use std::fs::File;
 use std::io::prelude::*;
+use std::{cmp::max, env};
 
 use expr::Expr;
 use im::HashMap;
@@ -69,11 +69,12 @@ impl Ctxt {
         n
     }
 
-    fn compile_setup(&self) -> String {
+    fn compile_setup(&self, e: &Expr) -> String {
+        let vars = count_vars(e);
         format!(
             "push rbp\n\
              mov rbp, rsp\n\
-             sub rsp, 50 * 8"
+             sub rsp, {vars} * 8"
         )
     }
 
@@ -86,7 +87,7 @@ impl Ctxt {
     }
 
     fn compile_defn(&mut self, d: &Defn, exit_lbl: &str) -> String {
-        let setup = self.compile_setup();
+        let setup = self.compile_setup(&d.body);
         let body = self.compile_expr(&d.body, &Stack::params(d.param.to_string()), exit_lbl);
         let teardown = self.compile_teardown();
         let name = &d.name;
@@ -99,7 +100,7 @@ impl Ctxt {
     }
 
     fn compile_prog(&mut self, p: &Prog, exit_lbl: &str) -> String {
-        let setup = self.compile_setup();
+        let setup = self.compile_setup(&p.main);
         let teardown = self.compile_teardown();
         let main_code = self.compile_expr(&p.main, &Stack::new(), exit_lbl);
         let defs_code = p
@@ -346,22 +347,34 @@ fn main() -> std::io::Result<()> {
     // let code = ctx.compile_expr(&prog, &Stack::new(), &exit_lbl);
     let asm_program = ctx.compile_prog(&prog, &exit_lbl);
 
-    // let asm_program = format!(
-    //     "section .text\n\
-    //     global our_code_starts_here\n\
-    //     extern snek_error\n\
-    //     extern snek_print\n\
-    //     label_error:\n\
-    //     push rsp\n\
-    //     call snek_error\n\
-    //     our_code_starts_here:\n\
-    //     {code}\n\
-    //     {exit_lbl}:\n\
-    //     ret"
-    // );
-
     let mut out_file = File::create(out_name)?;
     out_file.write_all(asm_program.as_bytes())?;
 
     Ok(())
+}
+
+fn count_vars(e: &Expr) -> usize {
+    match e {
+        Expr::Num(_) | Expr::True | Expr::False | Expr::Var(_) | Expr::Input => 0,
+        Expr::Add1(expr)
+        | Expr::Sub1(expr)
+        | Expr::Neg(expr)
+        | Expr::Set(_, expr)
+        | Expr::Loop(expr)
+        | Expr::Break(expr)
+        | Expr::Print(expr) => count_vars(expr),
+        Expr::Call1(_, expr) => 1 + count_vars(expr),
+        Expr::Let(_, e1, e2) | Expr::Bin(_, e1, e2) => {
+            let n1 = count_vars(e1);
+            let n2 = count_vars(e2);
+            max(n1, 1 + n2)
+        }
+        Expr::If(e1, e2, e3) => {
+            let n1 = count_vars(e1);
+            let n2 = count_vars(e2);
+            let n3 = count_vars(e3);
+            n1.max(n2).max(n3)
+        }
+        Expr::Block(exprs) => exprs.iter().map(|e| count_vars(e)).max().unwrap_or(0),
+    }
 }
