@@ -22,9 +22,14 @@ impl Stack {
         }
     }
 
-    pub fn params(x: String) -> Self {
+    pub fn params(xs: &[String]) -> Self {
         let mut map = HashMap::new();
-        map.insert(x, -2);
+        if let Some(x0) = xs.get(0) {
+            map.insert(x0.to_string(), -2);
+        }
+        if let Some(x1) = xs.get(1) {
+            map.insert(x1.to_string(), -3);
+        }
         Stack { size: 0, map }
     }
 
@@ -88,7 +93,7 @@ impl Ctxt {
 
     fn compile_defn(&mut self, d: &Defn, exit_lbl: &str) -> String {
         let setup = self.compile_setup(&d.body);
-        let body = self.compile_expr(&d.body, &Stack::params(d.param.to_string()), exit_lbl);
+        let body = self.compile_expr(&d.body, &Stack::params(&d.params), exit_lbl);
         let teardown = self.compile_teardown();
         let name = &d.name;
         format!(
@@ -326,6 +331,21 @@ impl Ctxt {
                      add rsp, 8"
                 )
             }
+            Expr::Call2(f, e1, e2) => {
+                let e1_code = self.compile_expr(e1, stack, brk_lbl);
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl);
+                format!(
+                    "{e1_code}\n\
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     push rax\n\
+                     mov rax, [rbp - 8*{tmp_pos}]\n\
+                     push rax\n\
+                     call {f}\n\
+                     add rsp, 16"
+                )
+            }
         }
     }
 }
@@ -362,9 +382,9 @@ fn count_vars(e: &Expr) -> usize {
         | Expr::Set(_, expr)
         | Expr::Loop(expr)
         | Expr::Break(expr)
-        | Expr::Print(expr) => count_vars(expr),
-        Expr::Call1(_, expr) => 1 + count_vars(expr),
-        Expr::Let(_, e1, e2) | Expr::Bin(_, e1, e2) => {
+        | Expr::Print(expr)
+        | Expr::Call1(_, expr) => count_vars(expr),
+        Expr::Let(_, e1, e2) | Expr::Bin(_, e1, e2) | Expr::Call2(_, e1, e2) => {
             let n1 = count_vars(e1);
             let n2 = count_vars(e2);
             max(n1, 1 + n2)
