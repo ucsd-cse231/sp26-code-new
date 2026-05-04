@@ -1,0 +1,7 @@
+; INPUT true
+; ERROR: Yikes! A run-time error occurred 99.
+(fun (error2 n) (+ n 1))
+
+(fun (error1 m) (error2 m))
+
+(error2 input)

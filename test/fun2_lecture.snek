@@ -1,0 +1,33 @@
+; INPUT 1000000000
+; 500000000500000000
+(fun (sum n)
+  (if (= n 0)
+    0
+    (+ n (sum (sub1 n)))
+  )
+)
+
+(fun (helper n total)
+  (if (= n 0)
+    total
+    (helper (sub1 n) (+ total n))
+  )
+)
+
+(fun (sum_loop n)
+  (let (total 0)
+  (let (i n)
+    (loop
+      (if (= i 0)
+        (break total)
+        (block
+          (set! total (+ total i))
+          (set! i (sub1 i))
+        )
+      )
+    )
+  ))
+)
+
+
+(helper input 0)
