@@ -2,6 +2,11 @@ use std::convert::TryInto;
 use std::env;
 // use std::mem;
 
+#[repr(align(16))]
+struct AlignedHeap([u64; 100000]);
+static mut HEAP: AlignedHeap = AlignedHeap([0; 100000]);
+// static mut HEAP: [u64; 100000] = [0; 100000];
+
 #[link(name = "our_code")]
 extern "C" {
     // The \x01 here is an undocumented feature of LLVM (which Rust uses) that ensures
@@ -9,7 +14,7 @@ extern "C" {
     // Courtesy of Max New
     // (https://maxsnew.com/teaching/eecs-483-fa22/hw_adder_assignment.html)
     #[link_name = "\x01our_code_starts_here"]
-    fn our_code_starts_here(input: i64) -> i64;
+    fn our_code_starts_here(input: i64, heap: *mut u64) -> i64;
 }
 
 const TRUE: i64 = 7;
@@ -19,8 +24,7 @@ const NIL: i64 = 9;
 fn main() {
     let args: Vec<String> = env::args().collect();
     let input = parse_input(&args);
-
-    let i: i64 = unsafe { our_code_starts_here(input) };
+    let i: i64 = unsafe { our_code_starts_here(input, HEAP.0.as_mut_ptr()) };
     snek_print(i);
 }
 
