@@ -502,4 +502,9 @@ mod tests {
         let res = run_file("test/fun2.snek", 0);
         assert_eq!(res, Ok(Val::Num(55)));
     }
+    #[test]
+    fn test_vec3() {
+        let res = run_file("test/vec3.snek", 0);
+        assert_eq!(res, Ok(Val::Num(60)));
+    }
 }

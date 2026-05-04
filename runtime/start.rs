@@ -1,3 +1,5 @@
+#![allow(static_mut_refs)]
+
 use std::convert::TryInto;
 use std::env;
 // use std::mem;
@@ -48,16 +50,15 @@ pub fn snek_error(errcode: i64) {
     std::process::exit(1);
 }
 
-#[export_name = "\x01snek_print"]
-fn snek_print(val: i64) -> i64 {
+fn print_val(val: i64) {
     if val == FALSE {
-        println!("false");
+        print!("false");
     } else if val == TRUE {
-        println!("true");
+        print!("true");
     } else if val & 1 == 0 {
-        println!("{}", val >> 1);
+        print!("{}", val >> 1);
     } else if val == NIL {
-        println!("nil");
+        print!("nil");
     } else {
         // let ptr: *const i64 = unsafe { mem::transmute::<i64, *const i64>(val - 1) };
         let ptr: *const i64 =
@@ -65,10 +66,16 @@ fn snek_print(val: i64) -> i64 {
         let val1 = unsafe { *ptr };
         let val2 = unsafe { *ptr.add(1) };
         print!("(vec ");
-        snek_print(val1);
+        print_val(val1);
         print!(" ");
-        snek_print(val2);
+        print_val(val2);
         print!(")");
     }
+}
+
+#[export_name = "\x01snek_print"]
+fn snek_print(val: i64) -> i64 {
+    print_val(val);
+    print!("\n");
     return val;
 }

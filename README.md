@@ -188,13 +188,31 @@ pub struct Prog {
 ## week6-heap
 
 - <expr> := … | nil | (vec <expr> <expr>) | (vec-get <expr> 0) | (vec-get <expr> 1)
+
+[week6-heap-ast]
 - tests/semantics
 - abstract-syntax
 - parser
 - eval
+
+[week6-heap-tags]
 - compile: tags
+
+```
+xxx0 -> number
+x011 -> bool:false
+x111 -> bool:true
+1001 -> ptr:nil
+0001 -> ptr:vec
+```
+
+[week6-heap-runtime]
 - runtime
   - alloc
   - print
+
+[week6-heap-compile-vec]
 - compile: vec
+
+[week6-heap-compile-get]
 - compile: vec-get

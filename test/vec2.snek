@@ -9,6 +9,6 @@
 (fun (inc xs)
   (if (= xs nil)
     nil
-    (vec (+ (head l) 1) (inc (tail l)))))
+    (vec (+ (head xs) 1) (inc (tail xs)))))
 
 (inc (vec 10 (vec 20 (vec 30 nil))))
