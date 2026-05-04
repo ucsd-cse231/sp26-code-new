@@ -184,3 +184,17 @@ pub struct Prog {
 
 - mutual rec
 - multipe args
+
+## week6-heap
+
+- <expr> := … | nil | (vec <expr> <expr>) | (vec-get <expr> 0) | (vec-get <expr> 1)
+- tests/semantics
+- abstract-syntax
+- parser
+- eval
+- compile: tags
+- runtime
+  - alloc
+  - print
+- compile: vec
+- compile: vec-get
