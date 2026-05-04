@@ -322,6 +322,9 @@ impl Ctxt {
                     )
                 }
             }
+            Expr::Nil | Expr::Vec(_, _) | Expr::Get(_, _) => {
+                todo!("vector operations not implemented yet")
+            }
         }
     }
 
@@ -425,7 +428,7 @@ fn compile_exit() -> String {
 
 fn max_vars(e: &Expr) -> usize {
     match e {
-        Expr::Num(_) | Expr::True | Expr::False | Expr::Input | Expr::Var(_) => 0,
+        Expr::Num(_) | Expr::True | Expr::False | Expr::Input | Expr::Var(_) | Expr::Nil => 0,
         Expr::Add1(e)
         | Expr::Sub1(e)
         | Expr::Neg(e)
@@ -433,11 +436,13 @@ fn max_vars(e: &Expr) -> usize {
         | Expr::Break(e)
         | Expr::Print(e)
         | Expr::Call1(_, e)
-        | Expr::Set(_, e) => max_vars(e),
+        | Expr::Set(_, e)
+        | Expr::Get(e, _) => max_vars(e),
         Expr::If(cond, e1, e2) => max_vars(cond).max(max_vars(e1)).max(max_vars(e2)),
-        Expr::Bin(_, e1, e2) | Expr::Let(_, e1, e2) | Expr::Call2(_, e1, e2) => {
-            1 + max_vars(e1).max(max_vars(e2))
-        }
+        Expr::Bin(_, e1, e2)
+        | Expr::Let(_, e1, e2)
+        | Expr::Call2(_, e1, e2)
+        | Expr::Vec(e1, e2) => 1 + max_vars(e1).max(max_vars(e2)),
         Expr::Block(es) => es.iter().map(|e| max_vars(e)).max().unwrap_or(0),
     }
 }
