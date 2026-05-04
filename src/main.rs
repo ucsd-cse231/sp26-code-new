@@ -343,8 +343,19 @@ impl Ctxt {
                      add r11, 16"
                 )
             }
-            Expr::Get(_, _) => {
-                todo!("vector operations not implemented yet")
+            Expr::Get(e, idx) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
+                let idx = match idx {
+                    expr::Index::Zero => 0,
+                    expr::Index::One => 1,
+                };
+                // TODO: check tag is index!
+                format!(
+                    "{e_code}\n\
+                     ;; TODO: CHECK rax's tag is 01\n\
+                     sub rax, 1\n\
+                     mov rax, [rax + 8*{idx}]"
+                )
             }
         }
     }
