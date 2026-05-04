@@ -326,7 +326,8 @@ impl Ctxt {
                     )
                 }
             }
-            Expr::Nil | Expr::Vec(_, _) | Expr::Get(_, _) => {
+            Expr::Nil => format!("mov rax, {NIL}"), // 0b1001
+            Expr::Vec(_, _) | Expr::Get(_, _) => {
                 todo!("vector operations not implemented yet")
             }
         }

@@ -1,4 +1,7 @@
+use std::convert::TryInto;
 use std::env;
+// use std::mem;
+
 #[link(name = "our_code")]
 extern "C" {
     // The \x01 here is an undocumented feature of LLVM (which Rust uses) that ensures
@@ -52,7 +55,9 @@ fn snek_print(val: i64) -> i64 {
     } else if val == NIL {
         println!("nil");
     } else {
-        let ptr: *const i64 = unsafe { mem::transmute::<i64, *const i64>(val - 1) };
+        // let ptr: *const i64 = unsafe { mem::transmute::<i64, *const i64>(val - 1) };
+        let ptr: *const i64 =
+            std::ptr::with_exposed_provenance::<i64>((val - 1).try_into().unwrap());
         let val1 = unsafe { *ptr };
         let val2 = unsafe { *ptr.add(1) };
         print!("(vec ");
