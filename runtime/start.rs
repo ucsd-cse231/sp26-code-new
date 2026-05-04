@@ -9,6 +9,10 @@ extern "C" {
     fn our_code_starts_here(input: i64) -> i64;
 }
 
+const TRUE: i64 = 7;
+const FALSE: i64 = 3;
+const NIL: i64 = 9;
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let input = parse_input(&args);
@@ -23,9 +27,9 @@ fn parse_input(v: &Vec<String>) -> i64 {
     }
     let s = &v[1];
     if s == "true" {
-        3
+        TRUE
     } else if s == "false" {
-        1
+        FALSE
     } else {
         s.parse::<i64>().unwrap() << 1
     }
@@ -39,12 +43,23 @@ pub fn snek_error(errcode: i64) {
 
 #[export_name = "\x01snek_print"]
 fn snek_print(val: i64) -> i64 {
-    if val == 1 {
+    if val == FALSE {
         println!("false");
-    } else if val == 3 {
+    } else if val == TRUE {
         println!("true");
-    } else {
+    } else if val & 1 == 0 {
         println!("{}", val >> 1);
+    } else if val == NIL {
+        println!("nil");
+    } else {
+        let ptr: *const i64 = unsafe { mem::transmute::<i64, *const i64>(val - 1) };
+        let val1 = unsafe { *ptr };
+        let val2 = unsafe { *ptr.add(1) };
+        print!("(vec ");
+        snek_print(val1);
+        print!(" ");
+        snek_print(val2);
+        print!(")");
     }
     return val;
 }

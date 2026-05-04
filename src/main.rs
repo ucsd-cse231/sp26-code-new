@@ -9,6 +9,10 @@ use crate::expr::{BinOp, Ty, input_var};
 
 pub mod expr;
 
+const TRUE: i64 = 7;
+const FALSE: i64 = 3;
+const NIL: i64 = 9;
+
 struct Stack {
     size: usize,
     map: HashMap<String, i32>,
@@ -75,21 +79,21 @@ impl Ctxt {
                 let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
-                 add rax, 2",
+                     add rax, 2",
                 )
             }
             Expr::Sub1(e1) => {
                 let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
-                 sub rax, 2",
+                     sub rax, 2",
                 )
             }
             Expr::Neg(e1) => {
                 let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
-                 neg rax",
+                     neg rax",
                 )
             }
             Expr::Var(x) => {
@@ -106,8 +110,8 @@ impl Ctxt {
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, tr);
                 format!(
                     "{e1_code}\n\
-                 mov [rbp - 8*{x_pos}], rax\n\
-                 {e2_code}",
+                     mov [rbp - 8*{x_pos}], rax\n\
+                     {e2_code}",
                 )
 
                 // 1. compute e1 into RAX
@@ -120,13 +124,13 @@ impl Ctxt {
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
-                 mov [rbp - 8*{tmp_pos}], rax\n\
-                 {e2_code}\n\
-                 cmp rax, [rbp - 8*{tmp_pos}]\n\
-                 mov rcx, 3\n\
-                 mov rdx, 1\n\
-                 cmove rax, rcx\n\
-                 cmovne rax, rdx"
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     cmp rax, [rbp - 8*{tmp_pos}]\n\
+                     mov rcx, {TRUE}\n\
+                     mov rdx, {FALSE}\n\
+                     cmove rax, rcx\n\
+                     cmovne rax, rdx"
                 )
             }
             Expr::Bin(BinOp::Le, e1, e2) => {
@@ -135,13 +139,13 @@ impl Ctxt {
                 let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
                 format!(
                     "{e1_code}\n\
-                 mov [rbp - 8*{tmp_pos}], rax\n\
-                 {e2_code}\n\
-                 cmp rax, [rbp - 8*{tmp_pos}]\n\
-                 mov rcx, 3\n\
-                 mov rdx, 1\n\
-                 cmovge rax, rcx\n\
-                 cmovl  rax, rdx"
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     cmp rax, [rbp - 8*{tmp_pos}]\n\
+                     mov rcx, {TRUE}\n\
+                     mov rdx, {FALSE}\n\
+                     cmovge rax, rcx\n\
+                     cmovl  rax, rdx"
                 )
             }
             Expr::Bin(BinOp::Add, e1, e2) => {
@@ -189,8 +193,8 @@ impl Ctxt {
                 )
             }
 
-            Expr::True => format!("mov rax, 3"),  // 0b11
-            Expr::False => format!("mov rax, 1"), // 0b01
+            Expr::True => format!("mov rax, {TRUE}"), // 0b111
+            Expr::False => format!("mov rax, {FALSE}"), // 0b011
             Expr::If(cond, e1, e2) => {
                 let cond_code = self.compile_expr(cond, stack, brk_lbl, false);
                 let cond_test = test_type(Ty::Bool, 44, false);
@@ -201,7 +205,7 @@ impl Ctxt {
                 format!(
                     "{cond_code}\n\
                      {cond_test}\n\
-                     cmp rax, 1\n\
+                     cmp rax, {FALSE}\n\
                      je if_false_{lbl}\n\
                      if_true_{lbl}:\n\
                      {e1_code}\n\
@@ -212,7 +216,7 @@ impl Ctxt {
                 )
                 /*
                    <cond>
-                   cmp rax, 0
+                   cmp rax, {FALSE}
                    je if_false
                   if_true:
                    <e1>
