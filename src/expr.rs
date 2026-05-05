@@ -46,6 +46,16 @@ pub enum Expr {
     // Week 4 Fun
     Call1(String, Box<Expr>),
     Call2(String, Box<Expr>, Box<Expr>),
+    // Week 6
+    Nil,
+    Vec(Box<Expr>, Box<Expr>),
+    Get(Box<Expr>, Index),
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Index {
+    Zero,
+    One,
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,7 +91,12 @@ pub fn print_(e: Expr) -> Expr {
 pub fn add(e1: Expr, e2: Expr) -> Expr {
     Expr::Bin(BinOp::Add, Box::new(e1), Box::new(e2))
 }
-
+pub fn vec_(e1: Expr, e2: Expr) -> Expr {
+    Expr::Vec(Box::new(e1), Box::new(e2))
+}
+pub fn get(e: Expr, idx: Index) -> Expr {
+    Expr::Get(Box::new(e), idx)
+}
 pub fn mul(e1: Expr, e2: Expr) -> Expr {
     Expr::Bin(BinOp::Mul, Box::new(e1), Box::new(e2))
 }
@@ -150,6 +165,14 @@ fn parse_ident(s: &Sexp) -> String {
     }
 }
 
+fn parse_index(s: &Sexp) -> Index {
+    match s {
+        Sexp::Atom(I(0)) => Index::Zero,
+        Sexp::Atom(I(1)) => Index::One,
+        _ => panic!("parse error: index BAAAD"),
+    }
+}
+
 pub fn parse_defn(s: &Sexp) -> Defn {
     let Sexp::List(es) = s else {
         panic!("syntax error: expected a list")
@@ -180,6 +203,7 @@ fn parse_expr(s: &Sexp) -> Expr {
         Sexp::Atom(S(s)) if s == "true" => Expr::True,
         Sexp::Atom(S(s)) if s == "false" => Expr::False,
         Sexp::Atom(S(s)) if s == "input" => Expr::Input,
+        Sexp::Atom(S(s)) if s == "nil" => Expr::Nil,
         Sexp::Atom(S(s)) => Expr::Var(s.clone()),
         Sexp::List(vec) => match &vec[..] {
             [Sexp::Atom(S(op)), e] if op == "add1" => add1(parse_expr(e)),
@@ -194,6 +218,8 @@ fn parse_expr(s: &Sexp) -> Expr {
             [Sexp::Atom(S(op)), e1, e2] if op == "+" => add(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2] if op == "*" => mul(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2] if op == "=" => eq(parse_expr(e1), parse_expr(e2)),
+            [Sexp::Atom(S(op)), e1, e2] if op == "vec" => vec_(parse_expr(e1), parse_expr(e2)),
+            [Sexp::Atom(S(op)), e1, e2] if op == "vec-get" => get(parse_expr(e1), parse_index(e2)),
             // [Sexp::Atom(S(op)), e1, e2] if op == "<=" => le(parse_expr(e1), parse_expr(e2)),
             [Sexp::Atom(S(op)), e1, e2, e3] if op == "if" => {
                 ite(parse_expr(e1), parse_expr(e2), parse_expr(e3))
@@ -241,6 +267,7 @@ pub fn eval_input(s: &str, input: Val) -> Result<Val, ()> {
 pub enum Val {
     Num(i32),
     Bool(bool),
+    MyVec(Vec<Val>),
 }
 
 type Env = HashMap<String, Val>;
@@ -371,6 +398,26 @@ pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
                 .update(f_def.params[1].clone(), v2);
             eval(&f_def.body, &mut f_env, funs)
         }
+        Expr::Nil => Ok(Val::MyVec(vec![])),
+        Expr::Vec(e1, e2) => {
+            let v1 = eval(e1, env, funs)?;
+            let v2 = eval(e2, env, funs)?;
+            Ok(Val::MyVec(vec![v1, v2]))
+        }
+        Expr::Get(e, idx) => {
+            let v = eval(e, env, funs)?;
+            match v {
+                Val::MyVec(vals) => {
+                    let idx = match idx {
+                        Index::Zero => 0,
+                        Index::One => 1,
+                    };
+                    Ok(vals[idx].clone())
+                }
+                Val::Num(_) => todo!(),
+                Val::Bool(_) => Err(Err::TypeError(format!("expected vec but got {v:?}",))),
+            }
+        }
     }
 }
 
@@ -449,5 +496,11 @@ mod tests {
     fn test_fun2() {
         let res = run_file("test/fun2.snek", 0);
         assert_eq!(res, Ok(Val::Num(55)));
+    }
+
+    #[test]
+    fn test_vec3() {
+        let res = run_file("test/vec3.snek", 0);
+        assert_eq!(res, Ok(Val::Num(60)));
     }
 }
