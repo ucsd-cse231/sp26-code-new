@@ -6,8 +6,8 @@
 (fun (tail l)
   (vec-get l 1))
 
-(fun (inc xs)
-  (if (= xs nil)
+(fun (inc l)
+  (if (= l nil)
     nil
     (vec (+ (head l) 1) (inc (tail l)))))
 

@@ -2,6 +2,10 @@ use std::convert::TryInto;
 use std::env;
 // use std::mem;
 
+#[repr(align(16))]
+struct HeapType([u64; 100000]);
+static mut HEAP: HeapType = HeapType([0; 100000]);
+
 #[link(name = "our_code")]
 extern "C" {
     // The \x01 here is an undocumented feature of LLVM (which Rust uses) that ensures
@@ -9,7 +13,7 @@ extern "C" {
     // Courtesy of Max New
     // (https://maxsnew.com/teaching/eecs-483-fa22/hw_adder_assignment.html)
     #[link_name = "\x01our_code_starts_here"]
-    fn our_code_starts_here(input: i64) -> i64;
+    fn our_code_starts_here(input: i64, heap: *mut u64) -> i64;
 }
 
 const TRUE: i64 = 7;
@@ -20,7 +24,7 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     let input = parse_input(&args);
 
-    let i: i64 = unsafe { our_code_starts_here(input) };
+    let i: i64 = unsafe { our_code_starts_here(input, HEAP.0.as_mut_ptr()) };
     snek_print(i);
 }
 
@@ -44,16 +48,15 @@ pub fn snek_error(errcode: i64) {
     std::process::exit(1);
 }
 
-#[export_name = "\x01snek_print"]
-fn snek_print(val: i64) -> i64 {
+fn snek_print_val(val: i64) {
     if val == FALSE {
-        println!("false");
+        print!("false");
     } else if val == TRUE {
-        println!("true");
+        print!("true");
     } else if val & 1 == 0 {
-        println!("{}", val >> 1);
+        print!("{}", val >> 1);
     } else if val == NIL {
-        println!("nil");
+        print!("nil");
     } else {
         // let ptr: *const i64 = unsafe { mem::transmute::<i64, *const i64>(val - 1) };
         let ptr: *const i64 =
@@ -61,10 +64,15 @@ fn snek_print(val: i64) -> i64 {
         let val1 = unsafe { *ptr };
         let val2 = unsafe { *ptr.add(1) };
         print!("(vec ");
-        snek_print(val1);
+        snek_print_val(val1);
         print!(" ");
-        snek_print(val2);
+        snek_print_val(val2);
         print!(")");
     }
-    return val;
+}
+
+#[export_name = "\x01snek_print"]
+fn snek_print(val: i64) -> i64 {
+    snek_print_val(val);
+    val
 }

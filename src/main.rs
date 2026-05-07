@@ -327,8 +327,36 @@ impl Ctxt {
                 }
             }
             Expr::Nil => format!("mov rax, {NIL}"), // 0b1001
-            Expr::Vec(_, _) | Expr::Get(_, _) => {
-                todo!("vector operations not implemented yet")
+            Expr::Vec(e1, e2) => {
+                // r11 --> [...]
+                let e1_code = self.compile_expr(e1, stack, brk_lbl, false);
+                let (tmp_pos, new_stack) = stack.push("#@#@#".to_string());
+                let e2_code = self.compile_expr(e2, &new_stack, brk_lbl, false);
+                format!(
+                    "{e1_code}\n\
+                     mov [rbp - 8*{tmp_pos}], rax\n\
+                     {e2_code}\n\
+                     mov [r11 + 8], rax\n\
+                     mov rax, [rbp - 8*{tmp_pos}]\n\
+                     mov [r11], rax\n\
+                     mov rax, r11\n\
+                     add r11, 16\n\
+                     add rax, 1"
+                )
+            }
+
+            Expr::Get(e, idx) => {
+                let e_code = self.compile_expr(e, stack, brk_lbl, false);
+                let idx = match idx {
+                    expr::Index::Zero => 0,
+                    expr::Index::One => 1,
+                };
+                format!(
+                    "{e_code}\n\
+                     ; CHECK TYPE\n\
+                     sub rax, 1\n\
+                     mov rax, [rax + {idx}*8]"
+                )
             }
         }
     }
@@ -401,6 +429,7 @@ fn main() -> std::io::Result<()> {
         our_code_starts_here:\n\
         {entry_code}\n\
         mov [rbp - 8*{input_pos}], rdi\n\
+        mov r11, rsi\n\
         {code}\n\
         {exit_code}\n\
         {exit_lbl}:\n\

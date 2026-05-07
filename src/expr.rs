@@ -271,7 +271,7 @@ pub fn eval_input(s: &str, input: Val) -> Result<Val, ()> {
 pub enum Val {
     Num(i32),
     Bool(bool),
-    Vec(Vec<Val>),
+    MyVec(Vec<Val>),
 }
 
 type Env = HashMap<String, Val>;
@@ -402,16 +402,16 @@ pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
                 .update(f_def.params[1].clone(), v2);
             eval(&f_def.body, &mut f_env, funs)
         }
-        Expr::Nil => Ok(Val::Vec(vec![])),
+        Expr::Nil => Ok(Val::MyVec(vec![])),
         Expr::Vec(e1, e2) => {
             let v1 = eval(e1, env, funs)?;
             let v2 = eval(e2, env, funs)?;
-            Ok(Val::Vec(vec![v1, v2]))
+            Ok(Val::MyVec(vec![v1, v2]))
         }
         Expr::Get(expr, index) => {
             let v = eval(expr, env, funs)?;
             match v {
-                Val::Vec(vs) => {
+                Val::MyVec(vs) => {
                     let i = match index {
                         Index::Zero => 0,
                         Index::One => 1,
