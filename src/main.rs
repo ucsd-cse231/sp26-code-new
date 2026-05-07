@@ -273,7 +273,9 @@ impl Ctxt {
                 format!(
                     "{e_code}\n\
                      mov rdi, rax\n\
-                     call snek_print"
+                     push r11\n\
+                     call snek_print
+                     pop r11"
                 )
             }
             Expr::Call1(f, e) => {
@@ -408,7 +410,6 @@ fn main() -> std::io::Result<()> {
     let (input_pos, stack) = Stack::new(&[]).push(input_var());
     let entry_code = compile_entry(&prog.main);
     let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl, false);
-
     let exit_code = compile_exit();
     let defns = prog
         .defns
@@ -423,7 +424,7 @@ fn main() -> std::io::Result<()> {
         extern snek_error\n\
         extern snek_print\n\
         label_error:\n\
-        push rsp ; stack alignment? not really needed\n\
+        ; push rsp ; stack alignment? not really needed\n\
         call snek_error\n\
         our_code_starts_here:\n\
         {entry_code}\n\
@@ -443,7 +444,7 @@ fn main() -> std::io::Result<()> {
 }
 
 fn compile_entry(e: &Expr) -> String {
-    let vars = 1 + max_vars(e);
+    let vars = 1000 + max_vars(e);
     format!(
         "push rbp\n\
          mov rbp, rsp\n\
