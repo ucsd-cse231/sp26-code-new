@@ -74,5 +74,6 @@ fn snek_print_val(val: i64) {
 #[export_name = "\x01snek_print"]
 fn snek_print(val: i64) -> i64 {
     snek_print_val(val);
+    println!();
     val
 }

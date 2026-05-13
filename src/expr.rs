@@ -10,14 +10,14 @@ pub enum BinOp {
     Le,
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Defn {
     pub name: String,
     pub params: Vec<String>,
     pub body: Expr,
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Expr {
     // Week 1
     Num(i32),
@@ -50,18 +50,14 @@ pub enum Expr {
     Nil,
     Vec(Box<Expr>, Box<Expr>),
     Get(Box<Expr>, Index),
+    // Week 7
+    Fun(Box<Defn>),
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Index {
     Zero,
     One,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Prog {
-    pub defns: Vec<Defn>,
-    pub main: Expr,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -133,20 +129,25 @@ pub fn input_var() -> String {
     "#input".to_string()
 }
 
-pub fn parse(s: &str) -> Prog {
+pub fn parse(s: &str) -> Expr {
     let s = format!("({})", s);
     let s = sexp::parse(&s).unwrap_or_else(|_| panic!("invalid s-expr"));
     parse_prog(&s)
 }
 
-fn parse_prog(e: &Sexp) -> Prog {
+fn parse_prog(e: &Sexp) -> Expr {
     let Sexp::List(es) = e else {
         panic!("syntax error: program must be a list")
     };
     if let [defs @ .., expr] = &es[..] {
-        let defns = defs.iter().map(|e| parse_defn(e)).collect();
-        let expr = parse_expr(expr);
-        Prog { defns, main: expr }
+        let defns: Vec<_> = defs.iter().map(|e| parse_defn(e)).collect();
+        let mut expr = parse_expr(expr);
+        for defn in defns.into_iter().rev() {
+            let name = defn.name.clone();
+            let defn = Box::new(Expr::Fun(Box::new(defn)));
+            expr = Expr::Let(name, defn, Box::new(expr))
+        }
+        expr
     } else {
         panic!("syntax error: program must contain a main expression")
     }
@@ -210,6 +211,7 @@ fn parse_expr(s: &Sexp) -> Expr {
         Sexp::Atom(S(s)) if s == "nil" => Expr::Nil,
         Sexp::Atom(S(s)) => Expr::Var(s.clone()),
         Sexp::List(vec) => match &vec[..] {
+            [Sexp::Atom(S(op)), ..] if op == "fun" => Expr::Fun(Box::new(parse_defn(s))),
             [Sexp::Atom(S(op)), e] if op == "add1" => add1(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "sub1" => sub1(parse_expr(e)),
             [Sexp::Atom(S(op)), e] if op == "negate" => negate(parse_expr(e)),
@@ -254,14 +256,9 @@ pub fn eval_bool(b: bool) -> i32 {
 
 pub fn eval_input(s: &str, input: Val) -> Result<Val, ()> {
     let prog = parse(s);
-    let funs = prog
-        .defns
-        .into_iter()
-        .map(|defn| (defn.name.clone(), defn))
-        .collect::<FunEnv>();
     let mut env: Env = HashMap::new();
     env = env.update(input_var(), input);
-    match eval(&prog.main, &mut env, &funs) {
+    match eval(&prog, &mut env) {
         Ok(v) | Err(Err::Break(v)) => Ok(v),
         Err(_) => Err(()),
     }
@@ -272,6 +269,7 @@ pub enum Val {
     Num(i32),
     Bool(bool),
     MyVec(Vec<Val>),
+    Fun(Defn),
 }
 
 type Env = HashMap<String, Val>;
@@ -328,31 +326,31 @@ fn eval_bin(op: &BinOp, v1: Val, v2: Val) -> Result<Val, Err> {
     }
 }
 
-pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
+pub fn eval(e: &Expr, env: &mut Env) -> Result<Val, Err> {
     match e {
         Expr::Num(n) => Ok(Val::Num(*n)),
-        Expr::Add1(e1) => eval_add1(eval(e1, env, funs)?),
-        Expr::Sub1(e1) => eval_sub1(eval(e1, env, funs)?),
-        Expr::Neg(e1) => eval_neg(eval(e1, env, funs)?),
+        Expr::Add1(e1) => eval_add1(eval(e1, env)?),
+        Expr::Sub1(e1) => eval_sub1(eval(e1, env)?),
+        Expr::Neg(e1) => eval_neg(eval(e1, env)?),
         Expr::Var(x) => eval_var(x, env),
         Expr::Let(x, e1, e2) => {
-            let v1 = eval(e1, env, funs)?;
+            let v1 = eval(e1, env)?;
             let mut new_env = env.update(x.to_string(), v1);
-            eval(e2, &mut new_env, funs)
+            eval(e2, &mut new_env)
         }
         Expr::Bin(op, e1, e2) => {
-            let v1 = eval(e1, env, funs)?;
-            let v2 = eval(e2, env, funs)?;
+            let v1 = eval(e1, env)?;
+            let v2 = eval(e2, env)?;
             eval_bin(op, v1, v2)
         }
         Expr::True => Ok(Val::Bool(true)),
         Expr::False => Ok(Val::Bool(false)),
-        Expr::If(cond, e1, e2) => match eval(cond, env, funs)? {
+        Expr::If(cond, e1, e2) => match eval(cond, env)? {
             Val::Bool(b) => {
                 if b {
-                    eval(e1, env, funs)
+                    eval(e1, env)
                 } else {
-                    eval(e2, env, funs)
+                    eval(e2, env)
                 }
             }
             v => Err(Err::TypeError(format!(
@@ -362,54 +360,61 @@ pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
         },
         Expr::Input => Ok(env.get(&input_var()).cloned().unwrap_or(Val::Num(0))),
         Expr::Set(x, e) => {
-            let v = eval(e, env, funs)?;
+            let v = eval(e, env)?;
             *env = env.update(x.to_string(), v.clone());
             Ok(v)
         }
         Expr::Block(es) => {
             let mut val = Val::Num(0);
             for e in es {
-                val = eval(e, env, funs)?;
+                val = eval(e, env)?;
             }
             Ok(val)
         }
         Expr::Loop(body) => {
-            let body_res = eval(body, env, funs);
+            let body_res = eval(body, env);
             match body_res {
-                Ok(_) => eval(e, env, funs),
+                Ok(_) => eval(e, env),
                 Err(Err::Break(v)) => Ok(v),
                 Err(e) => Err(e),
             }
         }
-        Expr::Break(e) => Err(Err::Break(eval(e, env, funs)?)),
+        Expr::Break(e) => Err(Err::Break(eval(e, env)?)),
         Expr::Print(e) => {
-            let v = eval(e, env, funs)?;
+            let v = eval(e, env)?;
             println!("{v:?}");
             Ok(v)
         }
         Expr::Call1(f, e1) => {
-            let v = eval(e1, env, funs)?;
-            let f_def = funs.get(f).unwrap();
-            let mut f_env = Env::new().update(f_def.params[0].clone(), v);
-            eval(&f_def.body, &mut f_env, funs)
+            let v1 = eval(e1, env)?;
+            let f_def = match eval_var(f, env)? {
+                Val::Fun(defn) => defn,
+                _ => panic!("OH GOD, Not A fUNCTION!!!"),
+            };
+            let mut f_env = Env::new().update(f_def.params[0].clone(), v1);
+            eval(&f_def.body, &mut f_env)
         }
         Expr::Call2(f, e1, e2) => {
-            let v1 = eval(e1, env, funs)?;
-            let v2 = eval(e2, env, funs)?;
-            let f_def = funs.get(f).unwrap();
+            let v1 = eval(e1, env)?;
+            let v2 = eval(e2, env)?;
+
+            let f_def = match eval_var(f, env)? {
+                Val::Fun(defn) => defn,
+                _ => panic!("OH GOD, Not A fUNCTION!!!"),
+            };
             let mut f_env = Env::new()
                 .update(f_def.params[0].clone(), v1)
                 .update(f_def.params[1].clone(), v2);
-            eval(&f_def.body, &mut f_env, funs)
+            eval(&f_def.body, &mut f_env)
         }
         Expr::Nil => Ok(Val::MyVec(vec![])),
         Expr::Vec(e1, e2) => {
-            let v1 = eval(e1, env, funs)?;
-            let v2 = eval(e2, env, funs)?;
+            let v1 = eval(e1, env)?;
+            let v2 = eval(e2, env)?;
             Ok(Val::MyVec(vec![v1, v2]))
         }
         Expr::Get(expr, index) => {
-            let v = eval(expr, env, funs)?;
+            let v = eval(expr, env)?;
             match v {
                 Val::MyVec(vs) => {
                     let i = match index {
@@ -423,6 +428,7 @@ pub fn eval(e: &Expr, env: &mut Env, funs: &FunEnv) -> Result<Val, Err> {
                 ))),
             }
         }
+        Expr::Fun(defn) => Ok(Val::Fun(*defn.clone())),
     }
 }
 

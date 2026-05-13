@@ -273,7 +273,9 @@ impl Ctxt {
                 format!(
                     "{e_code}\n\
                      mov rdi, rax\n\
-                     call snek_print"
+                     push r11\n\
+                     call snek_print\n\
+                     pop r11"
                 )
             }
             Expr::Call1(f, e) => {
@@ -358,6 +360,7 @@ impl Ctxt {
                      mov rax, [rax + {idx}*8]"
                 )
             }
+            Expr::Fun(defn) => todo!("FUN"),
         }
     }
 
@@ -402,21 +405,21 @@ fn main() -> std::io::Result<()> {
     in_file.read_to_string(&mut in_contents)?;
 
     let prog = expr::parse(&in_contents);
-
+    println!("TRACE: parsed-program is {prog:?}");
     let mut ctx = Ctxt::new();
 
     let exit_lbl = exit_label();
     let (input_pos, stack) = Stack::new(&[]).push(input_var());
-    let entry_code = compile_entry(&prog.main);
-    let code = ctx.compile_expr(&prog.main, &stack, &exit_lbl, false);
+    let entry_code = compile_entry(&prog);
+    let code = ctx.compile_expr(&prog, &stack, &exit_lbl, false);
 
     let exit_code = compile_exit();
-    let defns = prog
-        .defns
-        .iter()
-        .map(|defn| ctx.compile_defn(defn))
-        .collect::<Vec<_>>()
-        .join("\n");
+    // let defns = prog
+    //     .defns
+    //     .iter()
+    //     .map(|defn| ctx.compile_defn(defn))
+    //     .collect::<Vec<_>>()
+    //     .join("\n");
 
     let asm_program = format!(
         "section .text\n\
@@ -433,8 +436,7 @@ fn main() -> std::io::Result<()> {
         {code}\n\
         {exit_code}\n\
         {exit_lbl}:\n\
-        ret\n\
-        {defns}"
+        ret"
     );
 
     let mut out_file = File::create(out_name)?;
@@ -478,5 +480,6 @@ fn max_vars(e: &Expr) -> usize {
         | Expr::Call2(_, e1, e2)
         | Expr::Vec(e1, e2) => 1 + max_vars(e1).max(max_vars(e2)),
         Expr::Block(es) => es.iter().map(|e| max_vars(e)).max().unwrap_or(0),
+        Expr::Fun(defn) => todo!("MAX-VARS-FUN"),
     }
 }

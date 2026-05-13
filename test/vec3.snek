@@ -12,7 +12,9 @@
     (if (= lst nil)
       (break total)
       (block
+        (print total)
+        (print lst)
         (set! total (+ total (head lst)))
         (set! lst (tail lst)))))))
 
-(sum (vec 10 (vec 20 (vec 30 nil))))
+(sum (vec 10 (vec 20 (vec 30 (vec 40 nil)))))

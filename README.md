@@ -198,3 +198,33 @@ pub struct Prog {
   - print
 - compile: vec
 - compile: vec-get
+
+```
+<defn> := (fun (<var> <var>)       <expr>)
+        | (fun (<var> <var> <var>) <expr>)
+
+<expr> := …
+        | (<defn>)
+        | (<name> <expr>)
+        | (<name> <expr> <expr>)
+```
+
+our_code_starts_here:
+{entry_code}\n\
+ ; mov [rbp - 8*{input_pos}], rdi\n\
+ mov r11, rsi\n\
+ {code}\n\
+ {exit_code}\n\
+ {exit_lbl}:\n\
+ ret\n\
+ {defns}
+
+1. USE the old `compile_defn`
+
+(fun (f x1 x2...) BODY)
+
+jmp funny_label_f
+{entry}
+{body}
+{exit}
+funny_label_f:
