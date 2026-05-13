@@ -16,6 +16,12 @@ test/%.run: test/%.s runtime/start.rs
 	ar rcs test/lib$*.a test/$*.o
 	rustc $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.run
 
+test/%.fun.run: test/%.fun.s runtime/start.rs
+	nasm -f $(ARCH) -g test/$*.fun.s -o test/$*.o
+	ar rcs test/lib$*.a test/$*.o
+	rustc $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.fun.run
+
+
 test:
 	bash test.sh
 
