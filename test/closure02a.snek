@@ -1,0 +1,3 @@
+(let (inc 0)  ; yikes `inc` is NOT a function
+   (inc 5)
+)

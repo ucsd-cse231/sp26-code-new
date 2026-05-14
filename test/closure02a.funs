@@ -1,0 +1,25 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+mov rax, 0
+mov [rbp - 8*2], rax  ; (let (inc 0) ...)
+
+mov rax, 10
+push rax
+call [rbp - 8*2]      ; call `0` !!!
+add rsp, 8
+
+program_exit:
+mov rsp, rbp
+pop rbp
+ret
