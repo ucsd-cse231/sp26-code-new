@@ -1,0 +1,9 @@
+; 120
+(let (fac
+  (fun (fac_inner n)
+    (if (= n 0)
+      1
+      (* n (fac_inner (sub1 n))))))
+
+  (fac 5)
+)

@@ -1,0 +1,89 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+
+label_error:
+push rsp ; stack alignment? not really needed
+call snek_error
+
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*3
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+; <(let (one 1) ...>
+mov rax, 2
+mov [rbp - 8*2], rax
+
+; DEFINE: <(fn (x) (+ x one))>
+jmp fun_finish_#lambda_0
+fun_start_#lambda_0:
+; setup
+push rbp
+mov rbp, rsp
+sub rsp, 8*3
+
+; load `self` to `rbx`
+mov rbx, [rbp + 16]
+
+; load "free variables"
+mov rcx, [rbx + 8*3]
+mov [rbp - 8*1], rcx
+
+fun_body_#lambda_0:
+; <(+ x one)>
+mov rax, [rbp - 8*-3]
+mov [rbp - 8*2], rax
+mov rax, [rbp - 8*1]
+add rax, [rbp - 8*2]
+
+; teardown
+mov rsp, rbp
+pop rbp
+ret
+fun_finish_#lambda_0:
+; write arity
+mov rcx, 1
+mov [r11], rcx
+; write label
+lea rcx, [rel fun_start_#lambda_0]
+mov [r11 + 8], rcx
+; write free arity
+mov rcx, 1
+mov [r11 + 16], rcx
+; write free vars
+mov rcx, [rbp - 8*2]
+mov [r11 + 24], rcx
+; set closure address
+mov rax, r11
+add r11, 32
+add rax, 5
+
+; <(let (inc ...) _)>
+mov [rbp - 8*3], rax
+
+; CALL: <(inc 99)>
+mov rax, 198
+push rax        ; push 1-th arg
+; load closure point
+mov rax, [rbp - 8*3]
+; strip tag
+sub rax, 5
+; check arity
+mov rcx, [rax]
+cmp rcx, 1
+mov rdx, 77
+cmovne rdi, rdx
+jne label_error
+push rax       ; push "closure" as 0-th arg
+mov rax, [rax+8]
+call rax
+add rsp, 16
+
+program_exit:
+mov rsp, rbp
+pop rbp
+ret

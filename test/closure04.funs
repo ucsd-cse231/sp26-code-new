@@ -1,0 +1,104 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+
+label_error:
+push rsp
+call snek_error
+
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+
+
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+; <(fun (inner n) (...))>
+jmp fun_finish_fac_inner
+fun_start_fac_inner:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+; load `self` to `rbx`
+mov rbx, [rbp + 16]
+sub rbx, 5
+; no free variables to copy over from self!
+fun_body_fac_inner:
+; <(= n 0)>
+mov rax, [rbp - 8*-3]
+mov [rbp - 8*1], rax
+mov rax, 0
+cmp rax, [rbp - 8*1]
+mov rcx, 7
+mov rdx, 3
+cmove rax, rcx
+cmovne rax, rdx
+cmp rax, 3
+; <(if (= n 0) ... ...)>
+je if_false_0
+if_true_0:
+; THEN <return 1>
+mov rax, 2
+jmp if_exit_0
+if_false_0:
+; ELSE <(* n (fac_inner (sub1 n)))>
+
+; <(sub1 n)>
+mov rax, [rbp - 8*-3]
+sub rax, 2
+; <(fac_inner (sub1 n))>
+push rax               ; push (sub1 n)
+mov rax, [rbp - 8*-2]  ; push 'self' as 0-th arg
+push rax
+sub rax, 5             ; strip tag
+mov rax, [rax+8]       ; load label
+call rax               ; recursive call
+add rsp, 16
+
+; <(* n (fac_inner ...))
+sar rax, 1
+imul rax, [rbp - 8*1]
+if_exit_0:
+; return
+mov rsp, rbp
+pop rbp
+ret
+fun_finish_fac_inner:
+
+; write arity
+mov rcx, 1
+mov [r11], rcx
+; write label
+lea rcx, [rel fun_start_fac_inner]
+mov [r11 + 8], rcx
+; write free arity
+mov rcx, 0
+mov [r11 + 16], rcx
+; write free vars...
+
+; set closure address
+mov rax, r11
+add r11, 32
+add rax, 5
+
+; (let (fac (fun ...)) ...)
+mov [rbp - 8*2], rax
+
+; CALL (fac 5)
+mov rax, 10                 ; push 5
+push rax
+mov rax, [rbp - 8*2]        ; load closure
+push rax                    ; push 'self'
+sub rax, 5                  ; strip tag
+mov rax, [rax+8]            ; get target
+call rax                    ; call!
+add rsp, 16
+
+; teardown
+program_exit:
+mov rsp, rbp
+pop rbp
+ret

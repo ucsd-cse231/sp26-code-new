@@ -1,0 +1,77 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+label_error:
+push rsp ; stack alignment? not really needed
+call snek_error
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+mov [rbp - 8*1], rdi
+mov r11, rsi
+jmp fun_finish_#lambda_0
+fun_start_#lambda_0:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+fun_body_#lambda_0:
+mov rax, [rbp - 8*-2]
+mov rcx, rax
+and rcx, 1
+cmp rcx, 0
+mov rcx, 99
+cmovne rdi, rcx
+jne label_error
+mov [rbp - 8*1], rax
+mov rax, [rbp - 8*-3]
+mov rcx, rax
+and rcx, 1
+cmp rcx, 0
+mov rcx, 33
+cmovne rdi, rcx
+jne label_error
+add rax, [rbp - 8*1]
+mov rsp, rbp
+pop rbp
+ret
+fun_finish_#lambda_0:
+; write arity 
+mov rcx, 2
+mov [r11], rcx
+; write label 
+lea rcx, [rel fun_start_#lambda_0]
+mov [r11 + 8], rcx
+; set closure address
+mov rax, r11
+add r11, 16
+add rax, 5
+mov [rbp - 8*2], rax
+mov rax, 10
+push rax
+; load closure point
+mov rax, [rbp - 8*2]
+mov rcx, rax
+and rcx, 7
+cmp rcx, 5
+mov rcx, 88
+cmovne rdi, rcx
+jne label_error
+; strip tag
+sub rax, 5
+; check arity
+mov rcx, [rax]
+cmp rcx, 1
+mov rdx, 77    ; arity mismatch error
+cmovne rdi, rdx
+jne label_error
+; load function address
+mov rax, [rax+8]
+call rax
+add rsp, 8
+mov rsp, rbp
+pop rbp
+ret
+program_exit:
+ret

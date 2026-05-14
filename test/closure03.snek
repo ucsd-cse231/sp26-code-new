@@ -1,0 +1,5 @@
+; 6
+(let (one 1)
+(let (inc (fn (x) (+ x one)))
+   (inc 99)
+))

@@ -1,0 +1,4 @@
+; 6
+(let (inc (fun (inc x) (add1 x)))
+   (inc 5)
+)

@@ -1,0 +1,41 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+; <(fun (inc x) (add1 x))>
+jmp fun_finish_inc
+fun_start_inc:
+push rbp
+mov rbp, rsp
+sub rsp, 8*1
+fun_body_inc:
+mov rax, [rbp - 8*-2]
+add rax, 2
+mov rsp, rbp
+pop rbp
+ret
+fun_finish_inc:
+lea rax, [rel fun_start_inc]
+
+; <let (inc ...)>
+mov [rbp - 8*2], rax
+
+; <(inc 5)>
+mov rax, 10
+push rax
+call [rbp - 8*2]
+add rsp, 8
+
+; GO HOME
+program_exit:
+mov rsp, rbp
+pop rbp
+ret

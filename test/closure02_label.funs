@@ -1,0 +1,48 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+
+label_error:
+push rsp
+call snek_error
+
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+; <(fn (x1 x2) (+x1 x2))>
+jmp fun_finish_#lambda_0
+fun_start_#lambda_0:
+push rbp
+mov rbp, rsp
+sub rsp, 8*2
+fun_body_#lambda_0:
+; (+ x1 x2)
+mov rax, [rbp - 8*-2]
+mov [rbp - 8*1], rax
+mov rax, [rbp - 8*-3]
+add rax, [rbp - 8*1]
+mov rsp, rbp
+pop rbp
+ret
+fun_finish_#lambda_0:
+lea rax, [rel fun_start_#lambda_0]
+
+; LET (inc ...)
+mov [rbp - 8*2], rax
+
+; <(inc 5)>
+mov rax, 10
+push rax
+call [rbp - 8*2]
+add rsp, 8
+
+; GO HOME
+program_exit:
+mov rsp, rbp
+pop rbp
+ret
