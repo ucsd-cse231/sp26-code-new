@@ -17,6 +17,7 @@ mov r11, rsi
 ; <(fn (x1 x2) (+x1 x2))>
 jmp fun_finish_#lambda_0
 fun_start_#lambda_0:
+; setup
 push rbp
 mov rbp, rsp
 sub rsp, 8*2
@@ -26,6 +27,7 @@ mov rax, [rbp - 8*-2]
 mov [rbp - 8*1], rax
 mov rax, [rbp - 8*-3]
 add rax, [rbp - 8*1]
+; teardown
 mov rsp, rbp
 pop rbp
 ret

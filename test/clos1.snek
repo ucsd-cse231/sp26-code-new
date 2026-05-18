@@ -1,0 +1,3 @@
+(let (inc (fun (inc z) (add1 z)))
+   (inc 99)
+)

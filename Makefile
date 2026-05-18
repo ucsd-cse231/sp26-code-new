@@ -11,16 +11,21 @@ endif
 test/%.s: test/%.snek src/main.rs
 	cargo run -- $< test/$*.s
 
+ifdef ASAN
+RUSTC := rustc +nightly -Z sanitizer=address
+else
+RUSTC := rustc
+endif
+
+test/%.fun.run: test/%.funs runtime/start.rs
+	nasm -f $(ARCH) -g test/$*.funs -o test/$*.o
+	ar rcs test/lib$*.a test/$*.o
+	$(RUSTC) $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.fun.run
+
 test/%.run: test/%.s runtime/start.rs
 	nasm -f $(ARCH) -g test/$*.s -o test/$*.o
 	ar rcs test/lib$*.a test/$*.o
-	rustc $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.run
-
-test/%.fun.run: test/%.fun.s runtime/start.rs
-	nasm -f $(ARCH) -g test/$*.fun.s -o test/$*.o
-	ar rcs test/lib$*.a test/$*.o
-	rustc $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.fun.run
-
+	$(RUSTC) $(TARG) -g -L test/ -lour_code:$* runtime/start.rs -o test/$*.run
 
 test:
 	bash test.sh

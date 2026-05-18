@@ -1,5 +1,7 @@
 ; 6
-99
-;(let (inc (fun (inc x) (add1 x)))
-;   (inc 5)
+
+(let (inc (lambda (x) (add1 x)))
+; (let (bla (lambda (y) (inc y)))
+  (inc 5)
 ;)
+)

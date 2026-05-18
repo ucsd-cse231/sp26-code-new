@@ -22,9 +22,7 @@ fun_start_fac_inner:
 push rbp
 mov rbp, rsp
 sub rsp, 8*2
-; load `self` to `rbx`
-mov rbx, [rbp + 16]
-sub rbx, 5
+; load `self` to `rbx` to copy over free vars...
 ; no free variables to copy over from self!
 fun_body_fac_inner:
 ; <(= n 0)>
@@ -67,7 +65,6 @@ mov rsp, rbp
 pop rbp
 ret
 fun_finish_fac_inner:
-
 ; write arity
 mov rcx, 1
 mov [r11], rcx
@@ -77,7 +74,7 @@ mov [r11 + 8], rcx
 ; write free arity
 mov rcx, 0
 mov [r11 + 16], rcx
-; write free vars...
+; write free vars (none)...
 
 ; set closure address
 mov rax, r11

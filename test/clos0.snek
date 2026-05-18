@@ -1,0 +1,6 @@
+
+(fun (f it) (it 5))
+
+(fun (inc z) (+ z 1))
+
+(f inc)

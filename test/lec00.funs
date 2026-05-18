@@ -1,0 +1,46 @@
+section .text
+global our_code_starts_here
+extern snek_error
+extern snek_print
+label_error:
+push rsp ; stack alignment? not really needed
+call snek_error
+our_code_starts_here:
+push rbp
+mov rbp, rsp
+sub rsp, 8*100
+mov [rbp - 8*1], rdi
+mov r11, rsi
+
+mov rax, 90
+; ; DEFINITION
+; jmp finish_lambda_0
+; start_lambda_0:
+; push rbp
+; mov rbp, rsp
+; sub rsp, 8*100
+
+; mov rax, [rbp + 16]
+; add rax, 2
+
+; mov rsp, rbp
+; pop rbp
+; ret
+; finish_lambda_0:
+; lea rax, [rel start_lambda_0]
+
+; LET inc ...
+mov [rbp - 8*2], rax
+
+; CALL
+mov rax, 10
+push rax
+mov rax, [rbp - 8*2]
+call rax
+sub rsp, 8
+
+mov rsp, rbp
+pop rbp
+ret
+program_exit:
+ret
